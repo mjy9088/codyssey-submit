@@ -1,0 +1,36 @@
+# Chat Recall
+
+ChatGPT 등 AI 챗봇을 쓰다 보면 예전에 받은 답변이 기억나도 대화 제목을 떠올리기 어렵다.
+Chat Recall은 질문이나 답변의 일부만으로 이 서비스에 저장한 대화를 다시 찾도록 돕는다.
+기존 ChatGPT 계정의 기록을 가져오는 기능은 없다.
+
+## 직접 확인하기
+
+Python 3.12와 PowerShell 기준으로 저장소 루트에서 실행한다.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --no-access-log
+```
+
+[웹 화면](http://127.0.0.1:8000)에서 테스트용 아이디와 비밀번호로 가입하면 바로 로그인된다.
+'FastAPI 실행 방법'을 보내고 모의 응답을 확인한다. 새 대화를 누른 뒤 '실행'으로 검색해 첫 대화를 다시 열어 본다.
+로그아웃하고 다른 계정으로 같은 검색을 하면 첫 계정의 대화는 보이지 않는다.
+[API 문서](http://127.0.0.1:8000/docs)에서도 요청을 실행할 수 있다.
+
+**A의 로컬 통합용 버전이다.** 서버를 재시작하면 계정과 대화가 모두 사라진다. 실제 비밀번호나 민감한 내용은 입력하지 않는다.
+
+## 팀 역할과 진행 상황
+
+|담당|역할|현재 작업 및 남은 일|
+|---|---|---|
+|A|백엔드와 전체 구조|FastAPI 구성, 회원가입과 세션, 대화 권한과 API, 연동용 임시 코드, 테스트, 컨테이너 설정 작성|
+|B|DB와 검색|영구 저장소와 스키마, 인덱스 및 고급 검색 구현 예정|
+|C|실제 채팅과 AI|모의 응답을 실제 모델 호출로 교체하고 문맥 및 오류 처리 구현 예정|
+|D|디자인과 프론트엔드|API 확인용 HTML을 실제 사용자 화면으로 교체 예정|
+
+[기술 문서](docs/architecture.md) · [브랜치와 PR 규칙](CONTRIBUTING.md)
+
+현재 로컬 feature/a-backend에 구현이 있다. 공개 GitHub 주소, PR 병합 기록, 팀원별 커밋 확인과 외부 서비스 주소는 팀 통합 후 제출할 항목이다.
