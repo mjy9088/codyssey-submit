@@ -48,6 +48,8 @@ start와 restart는 로컬 DB(127.0.0.1:55432)가 준비되면 웹 서버를 시
 |C|실제 채팅과 AI|모의 응답을 실제 모델 호출로 교체하고 문맥 및 오류 처리 구현 예정|
 |D|디자인과 프론트엔드|API 확인용 HTML을 실제 사용자 화면으로 교체 예정|
 
-[기술 문서](docs/architecture.md) · [브랜치와 PR 규칙](CONTRIBUTING.md)
+[기술 문서](docs/architecture.md) · [협업 규칙](CONTRIBUTING.md)
 
-현재 로컬 feature/a-backend에 구현이 있다. 공개 GitHub 주소, PR 병합 기록, 팀원별 커밋 확인과 외부 서비스 주소는 팀 통합 후 제출할 항목이다.
+## 브랜치 전략
+
+기존 `feature/a-backend`만 GitHub PR로 `main`에 한 번 병합한다. 이후 모든 팀원은 별도 브랜치나 PR 없이 `main`에서 직접 작업하고 커밋·푸시한다.
