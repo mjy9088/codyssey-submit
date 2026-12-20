@@ -9,16 +9,50 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
-RUN = Path(".run")
-RUN.mkdir(exist_ok=True)
+ROOT = Path(__file__).resolve().parents[1]
+LOCAL = ROOT / ".local"
+RUN = LOCAL / "run"
 READY = RUN / "ready"
-STOP = RUN / 'stop'
+STOP = RUN / "stop"
 LOG = RUN / "server.log"
 URL = "http://127.0.0.1:8000"
 
 
+def compose(*args):
+    subprocess.run([
+        "docker", "compose", "--project-directory", str(ROOT),
+        "-f", str(LOCAL / "compose.yaml"), *args,
+    ], check=True)
+
+
+def docker_ready():
+    return subprocess.run(
+        ["docker", "info"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    ).returncode == 0
+
+
+def start_db():
+    try:
+        if os.name == "nt" and not os.getenv("DOCKER_HOST") and not docker_ready():
+            desktop = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Docker/Docker/Docker Desktop.exe"
+            if desktop.is_file():
+                print("Starting Docker Desktop...", flush=True)
+                subprocess.Popen(
+                    [str(desktop)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
+                )
+                for _ in range(60):
+                    time.sleep(2)
+                    if docker_ready():
+                        break
+        compose("up", "-d", "--wait", "db")
+    except FileNotFoundError:
+        sys.exit("Install Docker with Compose, or set DATABASE_URL in .env.")
+
+
 def lock(handle):
     # The OS releases this lock even if the server crashes.
+    handle.seek(0)
     if os.name == "nt":
         import msvcrt
         msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
@@ -28,6 +62,8 @@ def lock(handle):
 
 
 def running():
+    if not RUN.exists():
+        return False
     with (RUN / "server.lock").open("a+b") as handle:
         try:
             lock(handle)
@@ -36,7 +72,7 @@ def running():
         return False
 
 
-def serve():
+def serve(token):
     import uvicorn
 
     with (RUN / "server.lock").open("a+b") as handle:
@@ -49,7 +85,7 @@ def serve():
             while not server.started and not STOP.exists():
                 time.sleep(0.05)
             if server.started:
-                READY.write_text(sys.argv[2])
+                READY.write_text(token, encoding="ascii")
             while not STOP.exists():
                 time.sleep(0.2)
             server.should_exit = True
@@ -81,6 +117,7 @@ def status():
 def start():
     if running():
         return status()
+    RUN.mkdir(parents=True, exist_ok=True)
     options = {"start_new_session": True}
     if os.name == "nt":
         options = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
@@ -94,13 +131,16 @@ def start():
         if child.poll() is not None:
             break
         try:
-            ready = READY.read_text() == token
+            ready = READY.read_text(encoding="ascii") == token
         except FileNotFoundError:
             ready = False
         if ready and healthy() and child.poll() is None:
             print("Running:", URL)
             return
         time.sleep(0.1)
+    if child.poll() is None:
+        child.terminate()
+        child.wait()
     sys.exit(f"Startup failed. Check port 8000 and {LOG}")
 
 
@@ -118,8 +158,15 @@ def stop():
 
 if __name__ == "__main__":
     action = sys.argv[1]
-    if action == "restart":
-        stop()
-        start()
+    if action == "serve":
+        serve(sys.argv[2])
     else:
-        {"start": start, "stop": stop, "status": status, "serve": serve}[action]()
+        from dotenv import load_dotenv
+
+        load_dotenv(ROOT / ".env")
+        if not os.getenv("DATABASE_URL"):
+            start_db()
+        if action == "restart":
+            stop()
+        if action in {"start", "restart"}:
+            start()

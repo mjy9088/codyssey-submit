@@ -19,6 +19,7 @@ def isolated_schema():
             with pytest.MonkeyPatch.context() as patch:
                 url = make_conninfo(db.LOCAL_URL, options=f"-c search_path={name}")
                 patch.setenv("DATABASE_URL", url)
+                patch.delenv("CHAT_PROVIDER_URL", raising=False)
                 db.initialize()
                 yield
         finally:

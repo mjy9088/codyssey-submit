@@ -1,14 +1,19 @@
+import json
+from contextlib import aclosing
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from .auth import current_user
 from .db import connect
-from .models import Conversation, Question, Turn
-from .provider import reply
+from .models import NDJSON, ChatRequest, Conversation, Question, Turn
+from .provider import ProviderError, reply, stream_reply
 
 router = APIRouter(prefix="/api/chats", tags=["chats"])
+PROVIDER_FAILURE = "채팅 서비스에서 답변을 받지 못했습니다."
+active_sessions: set[tuple[str, UUID]] = set()
 
 
 def owned(chat_id: UUID, user: str = Depends(current_user)) -> Conversation:
@@ -22,6 +27,17 @@ def owned(chat_id: UUID, user: str = Depends(current_user)) -> Conversation:
         raise HTTPException(404, "대화를 찾을 수 없습니다.")
     turns = [Turn(question=q, answer=a) for q, a in rows if q is not None]
     return Conversation(id=chat_id, turns=turns)
+
+
+async def active_chat(chat_id: UUID, user: str = Depends(current_user)):
+    session = (user, chat_id)
+    if session in active_sessions:
+        raise HTTPException(409, "이 대화의 응답이 이미 진행 중입니다.")
+    active_sessions.add(session)
+    try:
+        yield await run_in_threadpool(owned, chat_id, user)
+    finally:
+        active_sessions.remove(session)
 
 
 @router.post("", status_code=201)
@@ -48,12 +64,46 @@ def save_turn(chat_id: UUID, user: str, turn: Turn):
 
 
 @router.post("/{chat_id}/turns", status_code=201)
-async def ask(data: Question, chat: Conversation = Depends(owned),
+async def ask(data: Question, chat: Conversation = Depends(active_chat, scope="request"),
               user: str = Depends(current_user)) -> Turn:
-    answer = await reply(tuple(chat.turns), data.text)
+    try:
+        answer = await reply(ChatRequest(session_id=chat.id, question=data.text, history=tuple(chat.turns)))
+    except ProviderError:
+        raise HTTPException(502, PROVIDER_FAILURE) from None
     turn = Turn(question=data.text, answer=answer)
     await run_in_threadpool(save_turn, chat.id, user, turn)
     return turn
+
+
+def stream_event(kind: str, **data) -> str:
+    return json.dumps({"type": kind, **data}, ensure_ascii=False) + "\n"
+
+
+@router.post("/{chat_id}/turns/stream", response_class=StreamingResponse,
+             responses={200: {"content": {NDJSON: {"schema": {"type": "string"}}}}})
+async def ask_stream(data: Question, chat: Conversation = Depends(active_chat, scope="request"),
+                     user: str = Depends(current_user)) -> StreamingResponse:
+    async def events():
+        parts = []
+        request = ChatRequest(session_id=chat.id, question=data.text, history=tuple(chat.turns))
+        try:
+            async with aclosing(stream_reply(request)) as chunks:
+                async for text in chunks:
+                    parts.append(text)
+                    yield stream_event("delta", text=text)
+            answer = "".join(parts)
+            if not answer.strip():
+                raise ProviderError("Empty chat stream answer")
+        except ProviderError:
+            yield stream_event("error", detail=PROVIDER_FAILURE)
+            return
+        turn = Turn(question=data.text, answer=answer)
+        await run_in_threadpool(save_turn, chat.id, user, turn)
+        yield stream_event("done")
+
+    return StreamingResponse(
+        events(), media_type=NDJSON, headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("")

@@ -17,6 +17,15 @@ class Turn(BaseModel):
     answer: str
 
 
+class ChatRequest(BaseModel):
+    session_id: UUID
+    question: str
+    history: tuple[Turn, ...]
+
+
+NDJSON = "application/x-ndjson"
+
+
 class Conversation(BaseModel):
     id: UUID = Field(default_factory=uuid4)
     turns: list[Turn] = Field(default_factory=list)

@@ -1,26 +1,28 @@
 set windows-shell := ["cmd.exe", "/D", "/C"]
 
+[private]
 default:
-    @just --list
+    @"{{just_executable()}}" --list
 
+# Start PostgreSQL and the web server
 start:
-    @mise run setup
-    @mise run db
-    @mise exec -- python -m scripts.server start
+    @uv run scripts/local.py start
 
+# Stop the web server
 stop:
-    @mise exec -- python -m scripts.server stop
+    @uv run scripts/local.py stop
 
 restart:
-    @mise run setup
-    @mise run db
-    @mise exec -- python -m scripts.server restart
+    @uv run scripts/local.py restart
 
 status:
-    @mise exec -- python -m scripts.server status
+    @uv run scripts/local.py status
 
 db-start:
-    @mise run db
+    @uv run scripts/local.py db-start
 
-db-stop: stop
-    @docker compose stop db
+db-stop:
+    @uv run scripts/local.py db-stop
+
+test:
+    @uv run scripts/local.py test

@@ -9,7 +9,7 @@ button,input{font:inherit;padding:.4rem;margin:.15rem;border:1px solid #abc;bord
 button{background:#eef6fc;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 <h1>Chat Recall</h1>
-<p>모의 응답 · 대화는 저장되며 서버 재시작 후 다시 로그인해야 합니다.</p>
+<p>대화는 저장되며 서버 재시작 후 다시 로그인해야 합니다.</p>
 <form id="account">
 <input name="username" placeholder="아이디 (영문·숫자·_ 3~32자)" required>
 <input type="password" name="password" placeholder="비밀번호 8~128자" required>
@@ -35,13 +35,48 @@ function showUser(name) {
   for (const id of ['list','log']) el(id).replaceChildren()
   for (const id of ['ask','search']) el(id).reset()
 }
-async function api(path, data) {
+async function request(path, data) {
   const r = await fetch('/api/'+path, data ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)} : {})
-  if (r.status === 204) return
-  const body = await r.json()
   if (r.status === 401) showUser('')
-  if (!r.ok) throw Error(typeof body.detail === 'string' ? body.detail : '입력 형식과 길이를 확인하세요.')
-  return body
+  if (!r.ok) {
+    const body = await r.json()
+    throw Error(typeof body.detail === 'string' ? body.detail : '입력 형식과 길이를 확인하세요.')
+  }
+  return r
+}
+async function api(path, data) {
+  const r = await request(path, data)
+  if (r.status !== 204) return r.json()
+}
+async function showStream(path, text) {
+  const response = await request(path, {text})
+  if (!response.body) throw Error('응답 스트림을 열 수 없습니다.')
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  const log = el('log')
+  const previous = log.textContent
+  const answer = document.createTextNode('')
+  let buffer = ''
+  log.append(previous ? '\n\n' : '', '나  '+text+'\n봇  ', answer)
+  try {
+    while (true) {
+      const {value, done} = await reader.read()
+      if (done) throw Error('응답이 완료되기 전에 연결이 끊겼습니다.')
+      const lines = (buffer + value).split('\n')
+      buffer = lines.pop()
+      for (const line of lines) {
+        if (!line) continue
+        const event = JSON.parse(line)
+        if (event.type === 'delta') answer.appendData(event.text)
+        if (event.type === 'done') return
+        if (event.type === 'error') throw Error(event.detail)
+      }
+    }
+  } catch (error) {
+    log.textContent = previous
+    throw error
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
 }
 function run(fn) {
   return async event => {
@@ -83,7 +118,7 @@ el('ask').onsubmit = run(async e=>{
   const text = e.target.elements.text.value.trim()
   if(!text) throw Error('질문을 입력하세요.')
   if(!current) current = (await api('chats',{})).id
-  await api('chats/'+current+'/turns',{text})
+  await showStream('chats/'+current+'/turns/stream', text)
   e.target.reset()
   el('search').reset()
   await openChat(current)

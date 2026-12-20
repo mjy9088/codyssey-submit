@@ -2,4 +2,5 @@
 !app/
 !app/**
 app/**/__pycache__/
-!requirements.txt
+!pyproject.toml
+!uv.lock
