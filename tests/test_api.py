@@ -49,3 +49,19 @@ def test_conversations():
     assert other.get("/api/chats?q=fastapi").json() == []
     assert other.get(path).status_code == 404
     assert other.post(turns, json={"text": "침입"}).status_code == 404
+
+
+def test_persistence():
+    data = {"username": "persist", "password": "test-password"}
+    with TestClient(app) as first:
+        assert first.get("/health").status_code == 200
+        assert first.post("/api/register", json=data).status_code == 201
+        first.post("/api/login", json=data)
+        path = "/api/chats/" + first.post("/api/chats").json()["id"]
+        assert first.get(path).json()["turns"] == []
+        first.post(path + "/turns", json={"text": "저장 확인 10%"})
+    with TestClient(app) as second:
+        assert second.post("/api/login", json=data).status_code == 200
+        assert second.get(path).json()["turns"][0]["question"] == "저장 확인 10%"
+        assert len(second.get("/api/chats", params={"q": "%"}).json()) == 1
+        assert second.get("/api/chats", params={"q": "_"}).json() == []

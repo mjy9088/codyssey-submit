@@ -6,20 +6,32 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from pwdlib import PasswordHash
 from starlette.concurrency import run_in_threadpool
 
+from .db import connect
 from .models import Credentials
 
 router = APIRouter(prefix="/api", tags=["accounts"])
 passwords = PasswordHash.recommended()
-accounts: dict[str, str] = {}
 
 
 @router.post("/register", status_code=201)
-async def register(data: Credentials):
-    digest = await run_in_threadpool(passwords.hash, data.password.get_secret_value())
-    if data.username in accounts:
-        raise HTTPException(409, "이미 사용 중인 아이디입니다.")
-    accounts[data.username] = digest
+def register(data: Credentials):
+    digest = passwords.hash(data.password.get_secret_value())
+    with connect() as db:
+        result = db.execute(
+            "INSERT INTO accounts (username, password_hash) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+            (data.username, digest),
+        )
+        if not result.rowcount:
+            raise HTTPException(409, "이미 사용 중인 아이디입니다.")
     return {"username": data.username}
+
+
+def authenticate(data: Credentials):
+    with connect() as db:
+        row = db.execute("SELECT password_hash FROM accounts WHERE username = %s",
+                         (data.username,)).fetchone()
+    valid = passwords.verify(data.password.get_secret_value(), row[0] if row else dummy)
+    return valid and row is not None
 
 
 TTL = 3600
@@ -37,9 +49,7 @@ async def current_user(sid: str = Cookie("")) -> str:
 
 @router.post("/login")
 async def login(data: Credentials, response: Response, sid: str = Cookie("")):
-    digest = accounts.get(data.username, dummy)
-    valid = await run_in_threadpool(passwords.verify, data.password.get_secret_value(), digest)
-    if not valid or data.username not in accounts:
+    if not await run_in_threadpool(authenticate, data):
         raise HTTPException(401, "아이디 또는 비밀번호를 확인하세요.")
     now = monotonic()
     for key, (_, expiry) in list(sessions.items()):

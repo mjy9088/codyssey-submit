@@ -9,7 +9,7 @@ class Credentials(BaseModel):
 
 
 class Question(BaseModel, str_strip_whitespace=True):
-    text: str = Field(min_length=1, max_length=4000)
+    text: str = Field(min_length=1, max_length=4000, pattern=r"^[^\x00]*$")
 
 
 class Turn(BaseModel):

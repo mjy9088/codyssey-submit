@@ -1,14 +1,22 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi.responses import FileResponse
+
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from .auth import router as auth_router
-
 from .chat import router as chat_router
+from .db import connect, initialize
 
-app = FastAPI(title="Chat Recall")
+@asynccontextmanager
+async def lifespan(app):
+    await run_in_threadpool(initialize)
+    yield
+
+
+app = FastAPI(title="Chat Recall", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(chat_router)
 
@@ -22,6 +30,8 @@ async def invalid_input(request, exc):
 
 @app.get("/health")
 def health():
+    with connect() as db:
+        db.execute("SELECT 1")
     return {"status": "ok"}
 
 
