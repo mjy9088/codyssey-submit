@@ -10,10 +10,21 @@ Chat Recall은 질문이나 답변의 일부만으로 이 서비스에 저장한
 
 ```powershell
 mise trust
-mise run dev
+mise install
+mise exec -- just start
 ```
 
-첫 실행 시 mise가 Python 3.12와 프로젝트 전용 가상 환경(.venv)을 준비하고 requirements-dev.txt를 통해 서버와 테스트 의존성을 설치한다. 별도로 가상 환경을 활성화할 필요가 없다. 서버 종료는 Ctrl+C를 사용한다.
+mise가 Python 3.12와 just를 설치한다. 시작할 때 프로젝트 가상 환경(.venv)을 준비하고 requirements-dev.txt의 의존성을 설치한다. 터미널을 닫아도 서버는 백그라운드에서 실행된다.
+
+|작업|mise로 직접 실행|mise가 활성화된 셸|
+|---|---|---|
+|시작| `mise exec -- just start` | `just start` |
+|상태 확인| `mise exec -- just status` | `just status` |
+|종료| `mise exec -- just stop` | `just stop` |
+|재시작| `mise exec -- just restart` | `just restart` |
+
+종료하거나 재시작하면 메모리에 저장된 계정과 대화가 사라진다. 실행 로그는 `.run/server.log`에 남는다.
+이 명령들은 이 저장소에서 just로 시작한 서버만 관리한다. 기존에 `mise run dev`로 실행한 서버는 해당 터미널에서 Ctrl+C로 종료한 뒤 시작한다.
 
 - 서버 실행 없이 설치만 하려면 `mise run setup`을 실행한다.
 - 테스트는 `mise run test`로 실행한다. 테스트도 필요한 의존성을 먼저 설치한다.
