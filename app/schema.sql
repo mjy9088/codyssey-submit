@@ -1,0 +1,17 @@
+CREATE TABLE IF NOT EXISTS accounts (
+    username text PRIMARY KEY,
+    password_hash text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS chats (
+    id uuid PRIMARY KEY,
+    owner text NOT NULL REFERENCES accounts(username),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE TABLE IF NOT EXISTS turns (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    chat_id uuid NOT NULL REFERENCES chats(id),
+    question text NOT NULL,
+    answer text NOT NULL
+);

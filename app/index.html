@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat Recall</title>
+<style>
+body{max-width:42rem;margin:4vh auto;padding:1rem;font:16px/1.6 system-ui;color:#183344}
+button,input{font:inherit;padding:.4rem;margin:.15rem;border:1px solid #abc;border-radius:.4rem}
+button{background:#eef6fc;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<h1>Chat Recall</h1>
+<p>모의 응답 · 대화는 저장되며 서버 재시작 후 다시 로그인해야 합니다.</p>
+<form id="account">
+<input name="username" placeholder="아이디 (영문·숫자·_ 3~32자)" required>
+<input type="password" name="password" placeholder="비밀번호 8~128자" required>
+<button value="login">로그인</button><button value="register">가입</button>
+</form>
+<section hidden id="desk">
+<strong id="name"></strong> <button id="logout">로그아웃</button>
+<form id="search"><input name="q" maxlength="100" placeholder="질문·답변 검색"><button>검색</button>
+<button type="button" id="fresh">새 대화</button></form>
+<div id="list"></div>
+<pre id="log"></pre>
+<form id="ask"><input name="text" placeholder="질문 입력" required maxlength="4000"><button>보내기</button></form>
+</section>
+<p role="status" id="status"></p>
+<script type="module">
+const el = id => document.getElementById(id)
+let current = null
+function showUser(name) {
+  el('desk').hidden = !name
+  el('account').hidden = !!name
+  el('name').textContent = name
+  current = null
+  for (const id of ['list','log']) el(id).replaceChildren()
+  for (const id of ['ask','search']) el(id).reset()
+}
+async function api(path, data) {
+  const r = await fetch('/api/'+path, data ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)} : {})
+  if (r.status === 204) return
+  const body = await r.json()
+  if (r.status === 401) showUser('')
+  if (!r.ok) throw Error(typeof body.detail === 'string' ? body.detail : '입력 형식과 길이를 확인하세요.')
+  return body
+}
+function run(fn) {
+  return async event => {
+    event.preventDefault()
+    el('status').textContent = ''
+    const controls = document.querySelectorAll('button')
+    controls.forEach(b => b.disabled = true)
+    try { await fn(event) }
+    catch(e) { el('status').textContent = e.message }
+    finally { controls.forEach(b => b.disabled = false) }
+  }
+}
+async function openChat(id) {
+  const chat = await api('chats/'+id)
+  current = id
+  el('log').textContent = chat.turns.map(t=>'나  '+t.question+'\n봇  '+t.answer).join('\n\n')
+}
+async function list() {
+  const rows = await api('chats?'+new URLSearchParams(new FormData(el('search'))))
+  el('list').replaceChildren(...rows.map(row=>{
+    const b = document.createElement('button')
+    b.textContent = row.title
+    b.onclick = run(()=>openChat(row.id))
+    return b
+  }))
+  if (!rows.length) el('list').textContent = '표시할 대화가 없습니다.'
+}
+el('account').onsubmit = run(async e=>{
+  const data = Object.fromEntries(new FormData(e.target))
+  if(e.submitter.value === 'register') await api('register',data)
+  showUser((await api('login',data)).username)
+  e.target.reset()
+  await list()
+})
+el('logout').onclick = run(async ()=>{ await api('logout',{}); showUser('') })
+el('search').onsubmit = run(list)
+el('fresh').onclick = run(()=>{ current=null; el('log').textContent=''; el('ask').reset() })
+el('ask').onsubmit = run(async e=>{
+  const text = e.target.elements.text.value.trim()
+  if(!text) throw Error('질문을 입력하세요.')
+  if(!current) current = (await api('chats',{})).id
+  await api('chats/'+current+'/turns',{text})
+  e.target.reset()
+  el('search').reset()
+  await openChat(current)
+  await list()
+})
+try { showUser((await api('me')).username); await list() }
+catch(e) { if(!el('desk').hidden) el('status').textContent=e.message }
+</script>
+</html>
