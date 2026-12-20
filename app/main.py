@@ -2,7 +2,10 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from .auth import router as auth_router
+
 app = FastAPI(title="Chat Recall")
+app.include_router(auth_router)
 
 
 @app.exception_handler(RequestValidationError)
