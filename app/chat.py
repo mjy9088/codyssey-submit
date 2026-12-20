@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from .auth import current_user
 from .models import Conversation, Question, Turn
@@ -36,3 +36,16 @@ async def ask(data: Question, chat: Conversation = Depends(owned)) -> Turn:
     turn = Turn(question=data.text, answer=answer)
     chat.turns.append(turn)
     return turn
+
+
+@router.get("")
+async def summaries(q: str = Query("", max_length=100), user: str = Depends(current_user)):
+    keyword = q.strip().casefold()
+    result = []
+    for chat in reversed(history.get(user, {}).values()):
+        if keyword and not any(keyword in text.casefold() for turn in chat.turns
+                               for text in (turn.question, turn.answer)):
+            continue
+        title = chat.turns[0].question[:48] if chat.turns else "새 대화"
+        result.append({"id": chat.id, "title": title})
+    return result
