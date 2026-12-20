@@ -6,14 +6,18 @@ Chat Recall은 질문이나 답변의 일부만으로 이 서비스에 저장한
 
 ## 직접 확인하기
 
-Python 3.12와 PowerShell 기준으로 저장소 루트에서 실행한다.
+[mise](https://mise.jdx.dev/)가 설치된 환경에서 저장소 루트로 이동한다. 처음에는 mise.toml 내용을 확인하고 설정을 신뢰한다.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --no-access-log
+mise trust
+mise run dev
 ```
+
+첫 실행 시 mise가 Python 3.12와 프로젝트 전용 가상 환경(.venv)을 준비하고 requirements-dev.txt를 통해 서버와 테스트 의존성을 설치한다. 별도로 가상 환경을 활성화할 필요가 없다. 서버 종료는 Ctrl+C를 사용한다.
+
+- 서버 실행 없이 설치만 하려면 `mise run setup`을 실행한다.
+- 테스트는 `mise run test`로 실행한다. 테스트도 필요한 의존성을 먼저 설치한다.
+- 패키지를 수동으로 삭제한 경우 `mise run --force setup`으로 다시 설치한다.
 
 [웹 화면](http://127.0.0.1:8000)에서 테스트용 아이디와 비밀번호로 가입하면 바로 로그인된다.
 'FastAPI 실행 방법'을 보내고 모의 응답을 확인한다. 새 대화를 누른 뒤 '실행'으로 검색해 첫 대화를 다시 열어 본다.

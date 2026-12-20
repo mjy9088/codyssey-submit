@@ -1,0 +1,22 @@
+[tools]
+python = "3.12"
+
+[env]
+PYTHONUTF8 = '1'
+_.python.venv = { path = ".venv", create = true }
+
+[tasks.setup]
+description = "Install application and test dependencies"
+run = "python -m pip install --quiet --disable-pip-version-check -r requirements-dev.txt"
+sources = ["requirements.txt", "requirements-dev.txt", ".venv/pyvenv.cfg"]
+outputs = { auto = true }
+
+[tasks.dev]
+description = "Start Chat Recall on http://127.0.0.1:8000"
+depends = ["setup"]
+run = "python -m uvicorn app.main:app --no-access-log"
+
+[tasks.test]
+description = "Run API tests"
+depends = ["setup"]
+run = "python -m pytest -q"
