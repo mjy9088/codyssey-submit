@@ -13,6 +13,7 @@ from .ai_client import (
     AIConfigurationError,
     AIResponseError,
     AISettings,
+    build_messages,
     generate_answer,
     get_ai_settings,
 )
@@ -52,17 +53,34 @@ def authorized_settings(
     return settings
 
 
+
 @app.post("/chat")
 async def chat(
     data: ChatRequest,
     settings: AISettings = Depends(authorized_settings),
 ) -> dict[str, str]:
 
-    messages = [{"role": "user", "content": data.question}]
+    messages = build_messages(
+        data.question,
+        data.history,
+        limit=settings.context_limit
+    )
 
     try:
-        answer = await generate_answer(messages, settings=settings)
-    except (httpx.HTTPError, httpx.InvalidURL, AIResponseError):
-        raise HTTPException(502, "AI service request failed") from None
+        answer = await generate_answer(
+            messages,
+            settings=settings
+        )
+
+    except (
+        httpx.HTTPError,
+        httpx.InvalidURL,
+        AIResponseError,
+    ):
+        raise HTTPException(
+            502,
+            "AI service request failed"
+        ) from None
 
     return {"answer": answer}
+

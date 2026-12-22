@@ -1,14 +1,18 @@
 import math
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-import httpx
 
+import httpx
 from dotenv import load_dotenv
+
+from app.models import Turn
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 DEFAULT_API_URL = "https://copa.codyssey.kr/v1/chat/completions"
 DEFAULT_MODEL = "gpt-5.4-mini"
+SYSTEM_PROMPT = "You are a helpful assistant. Answer in the language used by the user."
 
 
 class AIConfigurationError(ValueError):
@@ -80,6 +84,42 @@ def get_ai_settings() -> AISettings:
             "CHAT_PROVIDER_API_KEY", ""
         ).strip(),
     )
+
+def build_messages(
+    question: str,
+    history: Sequence[Turn],
+    *,
+    limit: int
+) -> list[dict[str, str]]:
+    """Build a fresh message list from the latest completed turns."""
+
+    if limit <= 0:
+        raise ValueError("Context limit must be positive")
+
+    messages = [
+        {
+            "role": "system",
+            "content": SYSTEM_PROMPT
+        }
+    ]
+
+    for turn in history[-limit:]:
+        messages.append({
+            "role": "user",
+            "content": turn.question
+        })
+
+        messages.append({
+            "role": "assistant",
+            "content": turn.answer
+        })
+
+    messages.append({
+        "role": "user",
+        "content": question
+    })
+
+    return messages
 
 async def generate_answer(
     messages: list[dict[str, str]],
