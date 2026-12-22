@@ -2,5 +2,8 @@
 !app/
 !app/**
 app/**/__pycache__/
+!chat_provider/
+!chat_provider/**
+chat_provider/**/__pycache__/
 !pyproject.toml
 !uv.lock
