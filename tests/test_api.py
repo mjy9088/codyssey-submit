@@ -1,4 +1,5 @@
 import json
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Thread
@@ -7,6 +8,8 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.auth import sessions
+from app.auth import current_user
+from app.db import connect
 
 
 def signed_in(name):
@@ -192,3 +195,65 @@ def test_persistence():
         assert second.get(path).json()["turns"][0]["question"] == "저장 확인 10%"
         assert len(second.get("/api/chats", params={"q": "%"}).json()) == 1
         assert second.get("/api/chats", params={"q": "_"}).json() == []
+
+
+def _seed_account_and_chat(username: str, turns: list[tuple[str, str]]) -> str:
+    """테스트용 계정과 대화, 문답 데이터를 직접 DB에 삽입하고 chat_id를 반환"""
+    chat_id = str(uuid.uuid4())
+    with connect() as db:
+        db.execute(
+            """
+            INSERT INTO accounts (username, password_hash)
+            VALUES (%s, 'test-hash')
+            ON CONFLICT (username) DO NOTHING
+            """,
+            (username,),
+        )
+        db.execute(
+            "INSERT INTO chats (id, owner) VALUES (%s, %s)",
+            (chat_id, username),
+        )
+        for question, answer in turns:
+            db.execute(
+                "INSERT INTO turns (chat_id, question, answer) VALUES (%s, %s, %s)",
+                (chat_id, question, answer),
+            )
+    return chat_id
+
+
+def test_search_matches_question_and_answer_and_blank_query():
+    user = "search_basic_user"
+    chat_q = _seed_account_and_chat(
+        user,
+        [("도커 컴포즈 사용법 알려줘", "docker-compose up -d 로 실행합니다.")],
+    )
+    chat_a = _seed_account_and_chat(
+        user,
+        [("성능 개선 방법?", "PostgreSQL의 pg_trgm GIN 인덱스를 적용합니다.")],
+    )
+    empty_chat = _seed_account_and_chat(user, [])
+
+    c = TestClient(app)
+    app.dependency_overrides[current_user] = lambda: user
+    try:
+        # 1) 질문 본문 검색
+        res_q = c.get("/api/chats", params={"q": "도커 컴포즈"})
+        assert res_q.status_code == 200
+        assert [row["id"] for row in res_q.json()] == [chat_q]
+
+        # 2) 답변 본문 검색 (대소문자 무시 ILIKE 확인)
+        res_a = c.get("/api/chats", params={"q": "PG_TRGM"})
+        assert res_a.status_code == 200
+        assert [row["id"] for row in res_a.json()] == [chat_a]
+
+        # 3) 빈 검색어 / 공백만 있는 검색어 -> 전체 대화 반환
+        res_blank = c.get("/api/chats", params={"q": "   "})
+        assert res_blank.status_code == 200
+        ids = {row["id"] for row in res_blank.json()}
+        assert {chat_q, chat_a, empty_chat}.issubset(ids)
+
+        # 빈 대화방의 기본 제목 확인
+        titles = {row["id"]: row["title"] for row in res_blank.json()}
+        assert titles[empty_chat] == "새 대화"
+    finally:
+        app.dependency_overrides.pop(current_user, None)
