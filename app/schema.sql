@@ -17,3 +17,10 @@ CREATE TABLE IF NOT EXISTS turns (
     question text NOT NULL,
     answer text NOT NULL
 );
+
+
+CREATE INDEX IF NOT EXISTS idx_chats_owner_created_at
+    ON chats (owner, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_turns_chat_id_id
+    ON turns (chat_id, id);
