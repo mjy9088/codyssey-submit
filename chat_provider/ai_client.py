@@ -2,6 +2,7 @@ import math
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+import httpx
 
 from dotenv import load_dotenv
 
@@ -13,6 +14,8 @@ DEFAULT_MODEL = "gpt-5.4-mini"
 class AIConfigurationError(ValueError):
     """Required configuration is missing or invalid."""
 
+class AIResponseError(ValueError):
+    """The external API did not return a usable chat answer."""
 
 @dataclass(frozen=True)
 class AISettings:
@@ -77,3 +80,46 @@ def get_ai_settings() -> AISettings:
             "CHAT_PROVIDER_API_KEY", ""
         ).strip(),
     )
+
+async def generate_answer(
+    messages: list[dict[str, str]]
+) -> str:
+
+    settings = get_ai_settings()
+
+    headers = {
+        "Authorization": f"Bearer {settings.api_key}"
+    }
+
+    payload = {
+        "model": settings.model,
+        "messages": messages,
+        "stream": False,
+    }
+
+    async with httpx.AsyncClient(
+        timeout=settings.timeout
+    ) as client:
+
+        response = await client.post(
+            settings.api_url,
+            headers=headers,
+            json=payload,
+        )
+
+        response.raise_for_status()
+
+    try:
+        answer = response.json()["choices"][0]["message"]["content"]
+
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise AIResponseError(
+            "AI API returned an invalid response"
+        ) from None
+
+    if not isinstance(answer, str) or not answer.strip():
+        raise AIResponseError(
+            "AI API returned an empty or invalid answer"
+        )
+
+    return answer
