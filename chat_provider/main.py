@@ -1,4 +1,3 @@
-
 """HTTP entry point for the independent AI chat provider."""
 
 from hmac import compare_digest
@@ -6,8 +5,9 @@ from hmac import compare_digest
 import httpx
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-
-from app.models import ChatRequest
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from .schemas import ProviderChatRequest
 
 from .ai_client import (
     AIConfigurationError,
@@ -21,6 +21,21 @@ from .ai_client import (
 app = FastAPI(title="Chat Recall Chat Provider")
 bearer = HTTPBearer(auto_error=False)
 
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request, exc):
+
+    errors = [
+        {
+            "field": e["loc"],
+            "message": e["msg"]
+        }
+        for e in exc.errors()
+    ]
+
+    return JSONResponse(
+        {"detail": errors},
+        status_code=422
+    )
 
 @app.get("/health")
 async def health() -> dict[str, str]:
@@ -56,8 +71,8 @@ def authorized_settings(
 
 @app.post("/chat")
 async def chat(
-    data: ChatRequest,
-    settings: AISettings = Depends(authorized_settings),
+    data: ProviderChatRequest,
+    settings: AISettings = Depends(authorized_settings)
 ) -> dict[str, str]:
 
     messages = build_messages(

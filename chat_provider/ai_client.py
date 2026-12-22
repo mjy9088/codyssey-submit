@@ -163,7 +163,11 @@ async def generate_answer(
             "AI API returned an invalid response"
         ) from None
 
-    if not isinstance(answer, str) or not answer.strip():
+    if (
+        not isinstance(answer, str)
+        or not answer.strip()
+        or "\x00" in answer
+    ):
         raise AIResponseError(
             "AI API returned an empty or invalid answer"
         )
