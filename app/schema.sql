@@ -24,3 +24,10 @@ CREATE INDEX IF NOT EXISTS idx_chats_owner_created_at
 
 CREATE INDEX IF NOT EXISTS idx_turns_chat_id_id
     ON turns (chat_id, id);
+
+
+CREATE INDEX IF NOT EXISTS idx_turns_question_trgm
+    ON turns USING gin (question gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_turns_answer_trgm
+    ON turns USING gin (answer gin_trgm_ops);
