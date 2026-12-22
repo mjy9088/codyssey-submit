@@ -1,4 +1,4 @@
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
 
 CREATE TABLE IF NOT EXISTS accounts (
     username text PRIMARY KEY,
@@ -27,7 +27,7 @@ CREATE INDEX IF NOT EXISTS idx_turns_chat_id_id
 
 
 CREATE INDEX IF NOT EXISTS idx_turns_question_trgm
-    ON turns USING gin (question gin_trgm_ops);
+    ON turns USING gin (question public.gin_trgm_ops);
 
 CREATE INDEX IF NOT EXISTS idx_turns_answer_trgm
-    ON turns USING gin (answer gin_trgm_ops);
+    ON turns USING gin (answer public.gin_trgm_ops);
