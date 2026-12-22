@@ -257,3 +257,53 @@ def test_search_matches_question_and_answer_and_blank_query():
         assert titles[empty_chat] == "새 대화"
     finally:
         app.dependency_overrides.pop(current_user, None)
+
+def test_search_escapes_like_wildcards_and_isolates_owners():
+    alice = "search_alice"
+    bob = "search_bob"
+
+    chat_percent = _seed_account_and_chat(
+        alice,
+        [("진행률이 100% 완료됐어", "좋습니다.")],
+    )
+    chat_plain_100 = _seed_account_and_chat(
+        alice,
+        [("점수가 100점 나왔어", "축하합니다.")],
+    )
+    chat_underscore = _seed_account_and_chat(
+        alice,
+        [("user_id 컬럼 확인", "외래키로 연결되어 있습니다.")],
+    )
+    chat_other_word = _seed_account_and_chat(
+        alice,
+        [("userXid 오타 확인", "수정하세요.")],
+    )
+    # 다른 사용자(bob)의 대화 - 같은 키워드를 포함
+    _seed_account_and_chat(
+        bob,
+        [("비밀 키워드 100% user_id", "타인의 대화 내용입니다.")],
+    )
+
+    c = TestClient(app)
+    app.dependency_overrides[current_user] = lambda: alice
+    try:
+        # 1) '%'는 와일드카드가 아닌 실제 문자 '%'로만 매칭되어야 함
+        res_pct = c.get("/api/chats", params={"q": "100%"})
+        assert res_pct.status_code == 200
+        pct_ids = [row["id"] for row in res_pct.json()]
+        assert pct_ids == [chat_percent]
+        assert chat_plain_100 not in pct_ids
+
+        # 2) '_'는 아무 1글자가 아닌 실제 문자 '_'로만 매칭되어야 함
+        res_und = c.get("/api/chats", params={"q": "user_id"})
+        assert res_und.status_code == 200
+        und_ids = [row["id"] for row in res_und.json()]
+        assert und_ids == [chat_underscore]
+        assert chat_other_word not in und_ids
+
+        # 3) 소유자 격리: alice 검색 시 bob의 대화는 절대 나오면 안 됨
+        res_iso = c.get("/api/chats", params={"q": "비밀 키워드"})
+        assert res_iso.status_code == 200
+        assert res_iso.json() == []
+    finally:
+        app.dependency_overrides.pop(current_user, None)
