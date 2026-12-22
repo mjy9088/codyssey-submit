@@ -8,7 +8,9 @@ from fastapi.testclient import TestClient
 
 from app.models import Turn
 from chat_provider import main
-from chat_provider.ai_client import AISettings, SYSTEM_PROMPT, build_messages
+from chat_provider.ai_client import (
+    AISettings, AIResponseError, SYSTEM_PROMPT, build_messages, classify_http_error,
+)
 
 SETTINGS = AISettings(
     api_key="test-ai-key",
@@ -19,6 +21,7 @@ SETTINGS = AISettings(
     provider_api_key="test-provider-key",
 )
 HEADERS = {"Authorization": "Bearer test-provider-key"}
+
 
 class ChatProviderTests(unittest.TestCase):
 
@@ -58,6 +61,63 @@ class ChatProviderTests(unittest.TestCase):
             build_messages("What is my name?", [Turn(**history[0])], limit=5),
             settings=SETTINGS,
         )
+
+
+    def test_invalid_credentials(self):
+        data = {"session_id": str(uuid4()), "question": "Hello", "history": []}
+        with (
+            TestClient(main.app) as client,
+            patch.object(main, "get_ai_settings", return_value=SETTINGS),
+            patch.object(main, "generate_answer", new_callable=AsyncMock) as ai,
+        ):
+            response = client.post("/chat", json=data)
+            self.assertEqual(response.status_code, 401)
+            response = client.post(
+                "/chat", json=data, headers={"Authorization": "Bearer wrong"}
+            )
+            self.assertEqual(response.status_code, 401)
+            ai.assert_not_awaited()
+
+    def test_invalid_question(self):
+        with (
+            TestClient(main.app) as client,
+            patch.object(main, "get_ai_settings", return_value=SETTINGS),
+            patch.object(main, "generate_answer", new_callable=AsyncMock) as ai,
+        ):
+            for question in ("", "   ", "a" * 4001):
+                response = client.post("/chat", headers=HEADERS, json={
+                    "session_id": str(uuid4()),
+                    "question": question,
+                    "history": [],
+                })
+                self.assertEqual(response.status_code, 422)
+            ai.assert_not_awaited()
+
+    def test_ai_errors_and_recovery(self):
+        data = {"session_id": str(uuid4()), "question": "Hello", "history": []}
+        with (
+            TestClient(main.app) as client,
+            patch.object(main, "get_ai_settings", return_value=SETTINGS),
+            patch.object(main, "generate_answer", new_callable=AsyncMock) as ai,
+        ):
+            ai.side_effect = [
+                classify_http_error(429),
+                classify_http_error(504),
+                AIResponseError("AI API returned an invalid response"),
+                "Recovered",
+            ]
+            for status, code in [
+                (503, "AI_RATE_LIMITED"),
+                (504, "AI_TIMEOUT"),
+                (502, "AI_INVALID_RESPONSE"),
+            ]:
+                response = client.post("/chat", headers=HEADERS, json=data)
+                self.assertEqual(response.status_code, status)
+                self.assertEqual(response.json()["detail"]["code"], code)
+
+            response = client.post("/chat", headers=HEADERS, json=data)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {"answer": "Recovered"})
 
 
 if __name__ == "__main__":
