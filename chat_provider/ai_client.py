@@ -1,3 +1,4 @@
+import asyncio
 import math
 import os
 from collections.abc import Sequence
@@ -18,8 +19,69 @@ SYSTEM_PROMPT = "You are a helpful assistant. Answer in the language used by the
 class AIConfigurationError(ValueError):
     """Required configuration is missing or invalid."""
 
-class AIResponseError(ValueError):
+
+class AIServiceError(Exception):
+    """A safe, classified external AI failure."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        status_code: int
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status_code = status_code
+
+
+class AIResponseError(AIServiceError):
     """The external API did not return a usable chat answer."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(
+            "AI_INVALID_RESPONSE",
+            message,
+            502
+        )
+
+
+def classify_http_error(status_code: int) -> AIServiceError:
+
+    if status_code in (401, 403):
+        return AIServiceError(
+            "AI_AUTH_ERROR",
+            "AI service authentication failed",
+            502
+        )
+
+    if status_code == 429:
+        return AIServiceError(
+            "AI_RATE_LIMITED",
+            "AI service is temporarily rate limited",
+            503
+        )
+
+    if status_code == 503:
+        return AIServiceError(
+            "AI_UNAVAILABLE",
+            "AI service is temporarily unavailable",
+            503
+        )
+
+    if status_code in (408, 504):
+        return AIServiceError(
+            "AI_TIMEOUT",
+            "AI response timed out",
+            504
+        )
+
+    return AIServiceError(
+        "AI_SERVICE_ERROR",
+        "AI service request failed",
+        502
+    )
+
 
 @dataclass(frozen=True)
 class AISettings:
@@ -143,17 +205,44 @@ async def generate_answer(
         "stream": False,
     }
 
-    async with httpx.AsyncClient(
-        timeout=settings.timeout
-    ) as client:
 
-        response = await client.post(
-            settings.api_url,
-            headers=headers,
-            json=payload,
-        )
+    try:
+        async with asyncio.timeout(settings.timeout):
 
-        response.raise_for_status()
+            async with httpx.AsyncClient(
+                timeout=settings.timeout
+            ) as client:
+
+                response = await client.post(
+                    settings.api_url,
+                    headers=headers,
+                    json=payload,
+                )
+
+                response.raise_for_status()
+
+    except (TimeoutError, httpx.TimeoutException):
+
+        raise AIServiceError(
+            "AI_TIMEOUT",
+            "AI response timed out",
+            504
+        ) from None
+
+    except httpx.HTTPStatusError as exc:
+
+        raise classify_http_error(
+            exc.response.status_code
+        ) from None
+
+    except (httpx.HTTPError, httpx.InvalidURL):
+
+        raise AIServiceError(
+            "AI_SERVICE_ERROR",
+            "AI service request failed",
+            502
+        ) from None
+
 
     try:
         answer = response.json()["choices"][0]["message"]["content"]

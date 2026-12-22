@@ -2,7 +2,6 @@
 
 from hmac import compare_digest
 
-import httpx
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.exceptions import RequestValidationError
@@ -11,7 +10,7 @@ from .schemas import ProviderChatRequest
 
 from .ai_client import (
     AIConfigurationError,
-    AIResponseError,
+    AIServiceError,
     AISettings,
     build_messages,
     generate_answer,
@@ -48,12 +47,22 @@ def authorized_settings(
     try:
         settings = get_ai_settings()
     except AIConfigurationError:
-        raise HTTPException(503, "AI service is not configured") from None
+        raise HTTPException(
+            503,
+            detail={
+                "code": "AI_NOT_CONFIGURED",
+                "message": "AI service is not configured"
+            },
+        ) from None
 
     if not settings.provider_api_key:
         raise HTTPException(
-            503, "Chat provider authentication is not configured"
-        )
+            503,
+            detail={
+                "code": "PROVIDER_NOT_CONFIGURED",
+                "message": "Chat provider authentication is not configured"
+            },
+        ) 
 
     if credentials is None or not compare_digest(
         credentials.credentials.encode("utf-8"),
@@ -87,14 +96,14 @@ async def chat(
             settings=settings
         )
 
-    except (
-        httpx.HTTPError,
-        httpx.InvalidURL,
-        AIResponseError,
-    ):
+    except AIServiceError as exc:
+
         raise HTTPException(
-            502,
-            "AI service request failed"
+            status_code=exc.status_code,
+            detail={
+                "code": exc.code,
+                "message": exc.message
+            },
         ) from None
 
     return {"answer": answer}
