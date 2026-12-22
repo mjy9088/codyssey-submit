@@ -106,6 +106,10 @@ async def ask_stream(data: Question, chat: Conversation = Depends(active_chat, s
     )
 
 
+def escape_like(value: str) -> str:
+    """ILIKE 패턴에서 %, _, \\ 를 일반 문자로 취급하도록 이스케이프"""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
 @router.get("")
 def summaries(q: str = Query("", max_length=100, pattern=r"^[^\x00]*$"),
               user: str = Depends(current_user)):
