@@ -1,6 +1,10 @@
 """HTTP entry point for the independent AI chat provider."""
 
+import logging
+
 from hmac import compare_digest
+from time import perf_counter
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -19,6 +23,7 @@ from .ai_client import (
 
 app = FastAPI(title="Chat Recall Chat Provider")
 bearer = HTTPBearer(auto_error=False)
+logger = logging.getLogger("uvicorn.error.chat_provider")
 
 @app.exception_handler(RequestValidationError)
 async def invalid_input(request, exc):
@@ -78,33 +83,81 @@ def authorized_settings(
 
 
 
+
 @app.post("/chat")
 async def chat(
     data: ProviderChatRequest,
-    settings: AISettings = Depends(authorized_settings)
+    settings: AISettings = Depends(authorized_settings),
 ) -> dict[str, str]:
+
+    request_id = uuid4().hex
+
+    logger.info(
+        "request_received request_id=%s session_id=%s",
+        request_id,
+        data.session_id,
+    )
 
     messages = build_messages(
         data.question,
         data.history,
-        limit=settings.context_limit
+        limit=settings.context_limit,
+    )
+
+    started = perf_counter()
+
+    logger.info(
+        "ai_call_start request_id=%s model=%s context_count=%d",
+        request_id,
+        settings.model,
+        min(len(data.history), settings.context_limit),
     )
 
     try:
         answer = await generate_answer(
             messages,
-            settings=settings
+            settings=settings,
         )
 
     except AIServiceError as exc:
+
+        logger.warning(
+            "ai_call_failure request_id=%s code=%s status_code=%d latency_ms=%d",
+            request_id,
+            exc.code,
+            exc.status_code,
+            round((perf_counter() - started) * 1000),
+        )
 
         raise HTTPException(
             status_code=exc.status_code,
             detail={
                 "code": exc.code,
-                "message": exc.message
+                "message": exc.message,
             },
         ) from None
 
-    return {"answer": answer}
+    except Exception as exc:
 
+        logger.error(
+            "ai_call_failure request_id=%s code=INTERNAL_ERROR exception_type=%s latency_ms=%d",
+            request_id,
+            type(exc).__name__,
+            round((perf_counter() - started) * 1000),
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "code": "INTERNAL_ERROR",
+                "message": "Internal server error",
+            },
+        ) from None
+
+    logger.info(
+        "ai_call_success request_id=%s latency_ms=%d",
+        request_id,
+        round((perf_counter() - started) * 1000),
+    )
+
+    return {"answer": answer}
