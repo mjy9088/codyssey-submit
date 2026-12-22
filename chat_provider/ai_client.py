@@ -82,10 +82,16 @@ def get_ai_settings() -> AISettings:
     )
 
 async def generate_answer(
-    messages: list[dict[str, str]]
+    messages: list[dict[str, str]],
+    *,
+    settings: AISettings | None = None
 ) -> str:
 
-    settings = get_ai_settings()
+    settings = (
+        settings
+        if settings is not None
+        else get_ai_settings()
+    )
 
     headers = {
         "Authorization": f"Bearer {settings.api_key}"
