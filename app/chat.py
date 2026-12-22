@@ -113,18 +113,46 @@ def escape_like(value: str) -> str:
 @router.get("")
 def summaries(q: str = Query("", max_length=100, pattern=r"^[^\x00]*$"),
               user: str = Depends(current_user)):
-    keyword = q.strip().casefold()
-    titles = {}
-    matches = set()
+    keyword = q.strip()
     with connect() as db:
-        rows = db.execute("""
-            SELECT c.id, t.question, t.answer FROM chats c
-            LEFT JOIN turns t ON t.chat_id = c.id
-            WHERE c.owner = %s ORDER BY c.created_at DESC, c.id, t.id
-        """, (user,))
-        for chat_id, question, answer in rows:
-            titles.setdefault(chat_id, question[:48] if question else "새 대화")
-            if question and (keyword in question.casefold() or keyword in answer.casefold()):
-                matches.add(chat_id)
-    return [{"id": key, "title": title} for key, title in titles.items()
-            if not keyword or key in matches]
+        if not keyword:
+            # 1) 검색어가 없을 때: 본인 대화 목록 + 첫 번째 질문(제목)만 조회
+            rows = db.execute("""
+                SELECT c.id,
+                       (SELECT t.question
+                        FROM turns t
+                        WHERE t.chat_id = c.id
+                        ORDER BY t.id
+                        LIMIT 1) AS first_question
+                FROM chats c
+                WHERE c.owner = %s
+                ORDER BY c.created_at DESC, c.id
+            """, (user,)).fetchall()
+        else:
+            # 2) 검색어가 있을 때: pg_trgm GIN 인덱스를 타는 ILIKE 검색 + 본인 대화 격리
+            pattern = f"%{escape_like(keyword)}%"
+            rows = db.execute("""
+                SELECT c.id,
+                       (SELECT t.question
+                        FROM turns t
+                        WHERE t.chat_id = c.id
+                        ORDER BY t.id
+                        LIMIT 1) AS first_question
+                FROM chats c
+                WHERE c.owner = %s
+                  AND EXISTS (
+                      SELECT 1
+                      FROM turns t
+                      WHERE t.chat_id = c.id
+                        AND (
+                            t.question ILIKE %s ESCAPE '\\'
+                            OR t.answer ILIKE %s ESCAPE '\\'
+                        )
+                  )
+                ORDER BY c.created_at DESC, c.id
+            """, (user, pattern, pattern)).fetchall()
+
+    return [
+        {"id": chat_id, "title": first_question[:48] if first_question else "새 대화"}
+        for chat_id, first_question in rows
+    ]
