@@ -542,6 +542,10 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
 }
 
 /* AI 답변 */
+#question-status:empty {
+  display: none;
+}
+
 #log {
   width: 100%;
   max-width: 800px;

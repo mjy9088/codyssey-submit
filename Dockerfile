@@ -6,6 +6,7 @@ RUN uv sync --locked --no-dev --no-cache
 COPY app ./app
 COPY chat_provider ./chat_provider
 COPY images ./images
+RUN install -d -m 0700 -o 10001 -g 10001 /run/chat-recall
 ENV PATH="/srv/.venv/bin:$PATH" COOKIE_SECURE=1 PORT=8000 PYTHONDONTWRITEBYTECODE=1
 USER 10001
 EXPOSE 8000

@@ -187,6 +187,8 @@
 
         </form>
 
+        <p id="question-status" role="status"></p>
+
         <!-- AI 답변 표시 -->
         <pre id="log"></pre>
 
@@ -253,7 +255,7 @@ function showUser(name) {
 
   current = null
 
-  for (const id of ['list', 'log', 'search-status', 'search-results']) {
+  for (const id of ['list', 'log', 'question-status', 'search-status', 'search-results']) {
     el(id).replaceChildren()
   }
 
@@ -277,8 +279,12 @@ async function request(path, data) {
     body: JSON.stringify(data)
   } : {})
 
-  if (r.status === 401) {
+  if (r.status === 401 && !el('desk').hidden) {
     showUser('')
+    showAuth('login')
+    const message = '로그인 세션을 확인할 수 없습니다. 다시 로그인해 주세요.'
+    el('status').textContent = message
+    throw Error(message)
   }
 
   if (!r.ok) {
@@ -349,6 +355,7 @@ async function showStream(path, text) {
         const event = JSON.parse(line)
 
         if (event.type === 'delta') {
+          el('question-status').textContent = ''
           answer.appendData(event.text)
         }
 
@@ -375,13 +382,13 @@ async function showStream(path, text) {
 }
 
 // 공통 이벤트 처리
-function run(fn) {
+function run(fn, statusId = 'status') {
 
   return async event => {
 
     event.preventDefault()
-
-    el('status').textContent = ''
+    const status = el(statusId)
+    status.textContent = ''
 
     const controls = document.querySelectorAll('button')
 
@@ -393,7 +400,7 @@ function run(fn) {
 
     } catch (e) {
 
-      el('status').textContent = e.message
+      status.textContent = e.message
 
     } finally {
 
@@ -409,6 +416,7 @@ async function openChat(id) {
   const chat = await api('chats/' + id)
 
   current = id
+  el('question-status').textContent = ''
 
   el('log').textContent = chat.turns
     .map(t => '나  ' + t.question + '\n봇  ' + t.answer)
@@ -545,6 +553,7 @@ el('fresh').onclick = run(() => {
   current = null
 
   el('log').textContent = ''
+  el('question-status').textContent = ''
 
   el('ask').reset()
 
@@ -558,6 +567,7 @@ el('ask').onsubmit = run(async e => {
   if (!text) {
     throw Error('질문을 입력하세요.')
   }
+  el('question-status').textContent = '답변을 기다리는 중입니다.'
 
   if (!current) {
     current = (await api('chats', {})).id
@@ -578,7 +588,7 @@ el('ask').onsubmit = run(async e => {
 
   await list()
 
-})
+}, 'question-status')
 
 // 최초 로그인 상태 확인
 try {

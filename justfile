@@ -1,35 +1,36 @@
 set windows-shell := ["cmd.exe", "/D", "/C"]
 
+compose := "docker compose"
+
 [private]
 default:
     @"{{just_executable()}}" --list
 
-# Start PostgreSQL and the web server
-start:
-    @uv run scripts/local.py start
+# Prepare Python and dependencies for development
+bootstrap:
+    @uv run scripts/local.py bootstrap
 
-# Stop the web server
-stop:
-    @uv run scripts/local.py stop
+# Start all, web, ai, or db
+start target="all":
+    @uv run scripts/local.py start "{{target}}"
 
-restart:
-    @uv run scripts/local.py restart
+# Stop all, web, ai, or db
+stop target="all":
+    @uv run scripts/local.py stop "{{target}}"
+
+# Restart all, web, ai, or db
+restart target="all":
+    @uv run scripts/local.py restart "{{target}}"
 
 status:
     @uv run scripts/local.py status
-
-db-start:
-    @uv run scripts/local.py db-start
-
-db-stop:
-    @uv run scripts/local.py db-stop
 
 test:
     @uv run scripts/local.py test
 
 # Start the demo with real AI and a public URL
 demo:
-    @uv run scripts/demo.py
+    @{{compose}} --profile demo up --build --abort-on-container-exit --attach chat-provider --attach tunnel
 
 demo-stop:
-    @uv run scripts/demo.py stop
+    @{{compose}} --profile demo stop

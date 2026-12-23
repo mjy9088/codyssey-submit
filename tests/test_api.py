@@ -43,8 +43,11 @@ def test_logout():
 
 def test_expired():
     c = signed_in("expired")
+    path = "/api/chats/" + c.post("/api/chats").json()["id"]
     sessions[c.cookies["sid"]] = ("expired", 0)
-    assert c.post("/api/chats").status_code == 401
+    assert c.get(path).status_code == 401
+    assert c.post("/api/login", json={"username": "expired", "password": "test-password"}).status_code == 200
+    assert c.get(path).status_code == 200
 
 
 def test_conversations(caplog):

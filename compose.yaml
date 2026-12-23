@@ -1,0 +1,92 @@
+name: chat-recall
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: recall
+      POSTGRES_USER: recall
+      POSTGRES_PASSWORD: recall_local_only
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U recall -d recall"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  backend:
+    profiles: ["full", "demo"]
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    command:
+      - sh
+      - -ec
+      - |
+        export CHAT_PROVIDER_API_KEY="$${CHAT_PROVIDER_API_KEY:-$$(cat /run/chat-recall/provider-key)}"
+        exec uvicorn app.main:app --host 0.0.0.0 --port "$$PORT" --workers 1 --no-access-log
+    volumes:
+      - provider-key:/run/chat-recall:ro
+    environment:
+      DATABASE_URL: postgresql://recall:recall_local_only@db:5432/recall
+      CHAT_PROVIDER_URL: http://chat-provider:8001/chat
+      CHAT_PROVIDER_API_KEY: "${CHAT_PROVIDER_API_KEY:-}"
+      COOKIE_SECURE: "0"
+    healthcheck:
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      db:
+        condition: service_healthy
+      chat-provider:
+        condition: service_healthy
+
+  chat-provider:
+    profiles: ["full", "demo"]
+    build: .
+    command:
+      - sh
+      - -ec
+      - |
+        : "$${AI_API_KEY:?Set AI_API_KEY in .env}"
+        : "$${AI_API_URL:?Set AI_API_URL in .env}"
+        : "$${AI_MODEL:?Set AI_MODEL in .env}"
+        if [ -z "$$CHAT_PROVIDER_API_KEY" ]; then
+          key_file=/run/chat-recall/provider-key
+          if [ ! -s "$$key_file" ]; then
+            (umask 077; python -c 'import secrets; print(secrets.token_urlsafe(32))' > "$$key_file.tmp")
+            mv "$$key_file.tmp" "$$key_file"
+          fi
+          export CHAT_PROVIDER_API_KEY="$$(cat "$$key_file")"
+        fi
+        exec uvicorn chat_provider.main:app --host 0.0.0.0 --port 8001
+    expose:
+      - "8001"
+    volumes:
+      - provider-key:/run/chat-recall
+    environment:
+      PORT: "8001"
+      AI_API_KEY: "${AI_API_KEY:-}"
+      AI_API_URL: "${AI_API_URL:-}"
+      AI_MODEL: "${AI_MODEL:-}"
+      AI_TIMEOUT: "${AI_TIMEOUT:-20}"
+      AI_CONTEXT_LIMIT: "${AI_CONTEXT_LIMIT:-5}"
+      CHAT_PROVIDER_API_KEY: "${CHAT_PROVIDER_API_KEY:-}"
+    healthcheck:
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  tunnel:
+    profiles: ["demo"]
+    image: cloudflare/cloudflared:2026.12.2
+    command: ["tunnel", "--no-autoupdate", "--url", "http://backend:8000"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  provider-key:

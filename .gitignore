@@ -1,5 +1,4 @@
-.local/*
-!/.local/compose.yaml
+/.local/
 /.venv/
 /.runtime/
 /runtime.zip
