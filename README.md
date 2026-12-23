@@ -65,7 +65,7 @@ docker compose --profile demo up -d --no-deps tunnel
 docker compose --profile demo exec -T backend python - < scripts/demo_url.py
 ```
 
-시연 서비스는 백그라운드에서 실행된다. `just demo`를 실행할 때마다 Quick Tunnel이 새 임시 HTTPS 주소를 발급한다. 해당 주소의 `/health`가 응답하면 `Public URL`을 출력한다. `just demo-url`로 현재 주소의 접속 상태를 확인할 수 있다.
+시연 서비스는 백그라운드에서 실행된다. `just demo`는 실행할 때마다 새 임시 HTTPS 주소를 발급받아 `Quick Tunnel URL`로 출력한다. 공개 접속을 확인하려면 `just demo-url`을 실행한다. 이 명령은 현재 주소의 `/health`를 한 번 요청해 결과를 출력한다.
 
 - [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)은 Cloudflare 계정, 로그인, API 키, 도메인 없이 임시 HTTPS 주소를 만든다. 위의 `AI_API_KEY`는 실제 AI 응답을 생성할 때 사용한다.
 - 시연을 마치려면 `just demo-stop`으로 서비스를 종료한다. 변경한 코드를 적용하려면 종료 후 `just demo`를 실행한다.
