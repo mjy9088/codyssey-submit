@@ -437,6 +437,8 @@ async function list() {
 
   if (!rows.length) {
     el('list').textContent = '표시할 대화가 없습니다.'
+    el('list').style.fontSize = '15px'
+    el('list').style.color = '#3f4852'
   }
 }
 
@@ -583,3 +585,4 @@ try {
 
 </body>
 </html>
+
