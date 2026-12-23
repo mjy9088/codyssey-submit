@@ -16,7 +16,7 @@ app/provider.py를 통해 이전 문답과 새 질문을 채팅 서비스의 HTT
 |POST /api/chats|쿠키|201 id와 빈 turns|
 |GET /api/chats?q=검색어|선택 쿼리 최대 100자|200 id와 title 목록, 생성 역순|
 |GET /api/chats/{id}|대화 UUID|200 id와 turns|
-|POST /api/chats/{id}/turns|JSON text 1~4000자|201 question과 answer|
+|POST /api/chats/{id}/turns|JSON text 1~4000자|201 question, answer, created_at|
 |POST /api/chats/{id}/turns/stream|JSON text 1~4000자|200 NDJSON 이벤트 스트림|
 |GET /health|없음|200 status 값 ok|
 
@@ -61,16 +61,17 @@ HTTP 연결과 읽기의 대기 시간은 각각 30초다. URL을 비워 두면 
 ## PostgreSQL 17
 
 app/db.py가 psycopg로 연결한다. 시작 시 app/schema.sql로 없는 테이블을 만들고 /health는 SELECT 1로 연결을 확인한다.
-기존 테이블 구조 변경에는 별도 마이그레이션이 필요하다. DB 작업별로 연결을 열고 성공 시 커밋, 예외 시 롤백한 뒤 닫는다.
+시작 시 기존 DB에도 `turns.created_at`을 추가한다. DB 작업별로 연결을 열고 성공 시 커밋, 예외 시 롤백한 뒤 닫는다.
 
 |테이블|열과 관계|
 |---|---|
 |accounts|username(text PK), password_hash(text)|
 |chats|id(uuid PK), owner(text FK → accounts.username), created_at(timestamptz)|
-|turns|id(bigint 자동 증가 PK), chat_id(uuid FK → chats.id), question(text), answer(text)|
+|turns|id(bigint 자동 증가 PK), chat_id(uuid FK → chats.id), question(text), answer(text), created_at(timestamptz)|
 
 - 한 계정에는 여러 대화가 있고, 각 대화의 문답은 turns.id 오름차순으로 읽는다. 조회와 추가 시 소유자를 검사한다.
-- 제목은 첫 질문의 앞 48자다. 본인 문답만 가져와 Python에서 대소문자를 무시하고 부분 문자열을 비교한다. 기본 키에 자동 생성되는 인덱스 외에 별도 인덱스는 없다. 인덱스 설계와 고급 검색은 B 담당이다.
+- 제목은 첫 질문의 앞 48자다. 검색은 본인 대화에 속한 질문 또는 답변의 부분 문자열을 PostgreSQL `ILIKE`로 찾는다. [DB와 검색 인덱스 문서](db.md)에 세부 구조가 있다.
+- `created_at`은 질문·답변 한 쌍의 DB 저장 시각이다. 이전 데이터는 기록된 시각이 없어 `null`로 반환한다. 서버 로그에는 커밋 후 `turn_save_success`를, 저장 실패 시 `turn_save_failure`를 기록한다.
 - `.local/compose.yaml`의 계정과 암호는 로컬 개발 전용이다. 로컬 접속은 127.0.0.1:55432, DB와 사용자 이름은 recall이다. 루트에서 `docker compose --project-directory . -f .local/compose.yaml exec db psql -U recall -d recall`로 확인한다. pgdata 볼륨을 삭제하면 데이터가 사라진다.
 - D는 동일 출처에서 세션 쿠키를 사용하고 401이면 로그인 화면으로 돌아간다. 검색어는 URL에 포함되므로 프록시 로그에도 주의한다.
 

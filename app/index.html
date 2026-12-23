@@ -208,6 +208,8 @@
             </button>
 
           </form>
+          <p id="search-status" role="status"></p>
+          <div id="search-results"></div>
 
         </section>
 
@@ -251,7 +253,7 @@ function showUser(name) {
 
   current = null
 
-  for (const id of ['list', 'log']) {
+  for (const id of ['list', 'log', 'search-status', 'search-results']) {
     el(id).replaceChildren()
   }
 
@@ -414,31 +416,41 @@ async function openChat(id) {
 }
 
 // 대화 목록
+function renderChats(container, chats, onOpen = openChat) {
+  container.replaceChildren(...chats.map(chat => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = chat.title
+    button.onclick = run(() => onOpen(chat.id))
+    return button
+  }))
+}
+
 async function list() {
-
-  const rows = await api(
-    'chats?' + new URLSearchParams(
-      new FormData(el('search'))
-    )
-  )
-
-  el('list').replaceChildren(
-    ...rows.map(row => {
-
-      const b = document.createElement('button')
-
-      b.textContent = row.title
-
-      b.onclick = run(() => openChat(row.id))
-
-      return b
-    })
-  )
-
-  if (!rows.length) {
+  const chats = await api('chats')
+  renderChats(el('list'), chats)
+  if (!chats.length) {
     el('list').textContent = '표시할 대화가 없습니다.'
-    el('list').style.fontSize = '15px'
-    el('list').style.color = '#3f4852'
+  }
+}
+
+async function search(event) {
+  const keyword = event.target.elements.q.value.trim()
+  const results = el('search-results')
+  const status = el('search-status')
+  results.replaceChildren()
+  status.textContent = ''
+  if (!keyword) return
+
+  try {
+    const chats = await api('chats?' + new URLSearchParams({q: keyword}))
+    status.textContent = chats.length ? `검색 결과 ${chats.length}건` : '일치하는 대화가 없습니다.'
+    renderChats(results, chats, async id => {
+      await openChat(id)
+      el('log').scrollIntoView({block: 'start'})
+    })
+  } catch (error) {
+    status.textContent = error.message
   }
 }
 
@@ -525,7 +537,7 @@ el('logout').onclick = run(async () => {
 })
 
 // 검색
-el('search').onsubmit = run(list)
+el('search').onsubmit = run(search)
 
 // 새 대화
 el('fresh').onclick = run(() => {
@@ -559,6 +571,8 @@ el('ask').onsubmit = run(async e => {
   e.target.reset()
 
   el('search').reset()
+  el('search-status').textContent = ''
+  el('search-results').replaceChildren()
 
   await openChat(current)
 

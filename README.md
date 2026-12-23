@@ -26,7 +26,7 @@ uv run scripts/local.py start
 | 웹과 DB 종료 | `just db-stop`  | `uv run scripts/local.py db-stop`  |
 | 테스트       | `just test`     | `uv run scripts/local.py test`     |
 
-[웹 화면](http://127.0.0.1:8000)에서 새 계정을 만들고 질문을 보낸다. 기본 설정에서는 모의 응답이 온다. 연결된 채팅 시스템이 스트리밍을 지원하면 답변이 도착하는 대로 표시되고, 일괄 응답만 지원하면 완성된 답변이 한 번에 표시된다. **새 대화**로 별도 채팅 세션을 만들고, 첫 질문의 단어를 검색해 이전 대화를 다시 열 수 있다. [API 문서](http://127.0.0.1:8000/docs)에서도 요청을 실행할 수 있다.
+[웹 화면](http://127.0.0.1:8000)에서 새 계정을 만들고 질문을 보낸다. 기본 설정에서는 모의 응답이 온다. 연결된 채팅 시스템이 스트리밍을 지원하면 답변이 도착하는 대로 표시되고, 일괄 응답만 지원하면 완성된 답변이 한 번에 표시된다. **새 대화**로 별도 채팅 세션을 만들고, 질문이나 답변에 포함된 단어를 검색하고 검색창 아래 결과에서 이전 대화를 다시 열 수 있다. [API 문서](http://127.0.0.1:8000/docs)에서도 요청을 실행할 수 있다.
 
 웹 서버는 백그라운드에서 실행된다. 실행 로그는 `.local/run/server.log`에 남고 가상환경은 `.local/venv`에 생성된다. 계정과 대화는 PostgreSQL의 Docker 볼륨에 저장되며 웹 서버를 재시작하면 다시 로그인한다.
 
@@ -63,6 +63,7 @@ uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
 
 시작하면 터미널에 `https://<임의의 이름>.trycloudflare.com` 주소가 출력된다. 이 주소로 외부에서 접속한다.
 
+- [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)은 Cloudflare 계정, 로그인, API 키, 도메인 없이 임시 HTTPS 주소를 만든다. 위의 `AI_API_KEY`는 실제 AI 응답을 생성할 때 사용한다.
 - 터미널을 닫거나 `Ctrl+C`를 누르면 외부 접속이 끊긴다. 다시 시작하면 주소가 바뀐다.
 - `Ctrl+C`를 눌러도 컨테이너는 계속 실행된다. `just demo-stop`까지 실행해야 8000번 포트가 비고 `just start`를 다시 쓸 수 있다.
 - 계정과 대화는 로컬 실행과 같은 DB에 저장된다.
@@ -73,15 +74,15 @@ uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
 docker compose --project-directory . -f .local/compose.yaml --profile full logs -f backend chat-provider
 ```
 
-## 팀 역할
+## 팀 역할과 개인별 작업
 
-| 담당 | 역할과 작업 범위                                                            | 남은 일                                              |
-| ---- | --------------------------------------------------------------------------- | ---------------------------------------------------- |
-| A    | 백엔드와 전체 구조, 인증·대화 API, PostgreSQL 연결, 로컬 실행과 통합 테스트 | —                                                    |
-| B    | 데이터베이스와 검색                                                         | 검색 인덱스 및 고급 검색 구현                        |
-| C    | 채팅과 AI 연동                                                              | 별도 채팅 시스템 구현, AI 모델 연결과 운영 환경 검증 |
-| D    | 디자인과 프론트엔드                                                         | 사용자 화면 설계 및 구현                             |
+| 팀원 | 역할 | 작업 요약 |
+| --- | --- | --- |
+| Juyeong Maing | 백엔드와 서비스 구조 | FastAPI 인증·대화 API, PostgreSQL 영속화, 로컬 실행 자동화, 외부 채팅 서비스 연동 계약과 통합 테스트 |
+| fwb056 | 데이터베이스와 검색 | PostgreSQL 질문·답변 본문 검색과 GIN 인덱스, 검색어 특수문자 처리, 계정별 검색 격리 테스트와 DB 점검 문서 |
+| TaeDongUm | 채팅과 AI 연동 | 채팅 서비스 API, AI 모델 호출과 대화 문맥 구성, 호출 오류·로그 처리, AI 연동 테스트와 시연 스크립트 |
+| 손희진 | 디자인과 프론트엔드 | Refind 로고와 로그인·질문·검색 화면 시안, 회원가입과 검색 입력 UI, 사이드바와 스타일시트 |
 
 ## 브랜치 전략
 
-팀원은 별도 작업 브랜치 없이 `main`에서 빠르게 개발한다.
+배포 기준 브랜치는 `main`이다. 소규모 변경은 `main`에 직접 반영하고, 채팅 서비스 연동과 시연 설정처럼 검토가 필요한 변경은 작업 브랜치에서 PR을 열어 `main`에 병합했다.

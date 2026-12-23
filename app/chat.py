@@ -1,31 +1,38 @@
 import json
+import logging
 from contextlib import aclosing
 from uuid import UUID
 
+import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from .auth import current_user
 from .db import connect
-from .models import NDJSON, ChatRequest, Conversation, Question, Turn
+from .models import NDJSON, ChatRequest, Conversation, Question, SavedTurn, Turn
 from .provider import ProviderError, reply, stream_reply
 
 router = APIRouter(prefix="/api/chats", tags=["chats"])
+logger = logging.getLogger("uvicorn.error.chat")
 PROVIDER_FAILURE = "채팅 서비스에서 답변을 받지 못했습니다."
+SAVE_FAILURE = "질문과 답변을 저장하지 못했습니다."
 active_sessions: set[tuple[str, UUID]] = set()
 
 
 def owned(chat_id: UUID, user: str = Depends(current_user)) -> Conversation:
     with connect() as db:
         rows = db.execute("""
-            SELECT t.question, t.answer FROM chats c
+            SELECT t.question, t.answer, t.created_at FROM chats c
             LEFT JOIN turns t ON t.chat_id = c.id
             WHERE c.id = %s AND c.owner = %s ORDER BY t.id
         """, (chat_id, user)).fetchall()
     if not rows:
         raise HTTPException(404, "대화를 찾을 수 없습니다.")
-    turns = [Turn(question=q, answer=a) for q, a in rows if q is not None]
+    turns = [
+        SavedTurn(question=question, answer=answer, created_at=created_at)
+        for question, answer, created_at in rows if question is not None
+    ]
     return Conversation(id=chat_id, turns=turns)
 
 
@@ -53,26 +60,36 @@ async def detail(chat: Conversation = Depends(owned)) -> Conversation:
     return chat
 
 
-def save_turn(chat_id: UUID, user: str, turn: Turn):
-    with connect() as db:
-        result = db.execute("""
-            INSERT INTO turns (chat_id, question, answer)
-            SELECT id, %s, %s FROM chats WHERE id = %s AND owner = %s
-        """, (turn.question, turn.answer, chat_id, user))
-        if not result.rowcount:
+def save_turn(chat_id: UUID, user: str, turn: Turn) -> SavedTurn:
+    try:
+        with connect() as db:
+            row = db.execute("""
+                INSERT INTO turns (chat_id, question, answer)
+                SELECT id, %s, %s FROM chats WHERE id = %s AND owner = %s
+                RETURNING id, created_at
+            """, (turn.question, turn.answer, chat_id, user)).fetchone()
+        if row is None:
+            logger.warning("turn_save_failure chat_id=%s reason=chat_not_found", chat_id)
             raise HTTPException(404, "대화를 찾을 수 없습니다.")
+    except psycopg.Error as exc:
+        logger.error("turn_save_failure chat_id=%s error_type=%s sqlstate=%s",
+                     chat_id, type(exc).__name__, exc.sqlstate)
+        raise HTTPException(500, SAVE_FAILURE) from None
+
+    turn_id, created_at = row
+    logger.info("turn_save_success chat_id=%s turn_id=%s", chat_id, turn_id)
+    return SavedTurn(question=turn.question, answer=turn.answer, created_at=created_at)
 
 
 @router.post("/{chat_id}/turns", status_code=201)
 async def ask(data: Question, chat: Conversation = Depends(active_chat, scope="request"),
-              user: str = Depends(current_user)) -> Turn:
+              user: str = Depends(current_user)) -> SavedTurn:
     try:
         answer = await reply(ChatRequest(session_id=chat.id, question=data.text, history=tuple(chat.turns)))
     except ProviderError:
         raise HTTPException(502, PROVIDER_FAILURE) from None
     turn = Turn(question=data.text, answer=answer)
-    await run_in_threadpool(save_turn, chat.id, user, turn)
-    return turn
+    return await run_in_threadpool(save_turn, chat.id, user, turn)
 
 
 def stream_event(kind: str, **data) -> str:
@@ -98,7 +115,11 @@ async def ask_stream(data: Question, chat: Conversation = Depends(active_chat, s
             yield stream_event("error", detail=PROVIDER_FAILURE)
             return
         turn = Turn(question=data.text, answer=answer)
-        await run_in_threadpool(save_turn, chat.id, user, turn)
+        try:
+            await run_in_threadpool(save_turn, chat.id, user, turn)
+        except HTTPException as exc:
+            yield stream_event("error", detail=exc.detail)
+            return
         yield stream_event("done")
 
     return StreamingResponse(

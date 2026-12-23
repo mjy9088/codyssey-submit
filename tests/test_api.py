@@ -1,11 +1,16 @@
 import json
+import logging
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from os import environ
 from threading import Event, Thread
 
+import psycopg
 from fastapi.testclient import TestClient
 
+from app import chat
 from app.main import app
 from app.auth import sessions
 from app.auth import current_user
@@ -42,7 +47,8 @@ def test_expired():
     assert c.post("/api/chats").status_code == 401
 
 
-def test_conversations():
+def test_conversations(caplog):
+    caplog.set_level(logging.INFO, logger=chat.logger.name)
     c = signed_in("alice")
     path = "/api/chats/" + c.post("/api/chats").json()["id"]
     turns = path + "/turns"
@@ -50,6 +56,8 @@ def test_conversations():
     r = c.post(turns, json={"text": "첫 질문"})
     assert r.status_code == 201
     assert r.json()["answer"] == "[모의 응답] 1번째 질문을 받았습니다."
+    first_created_at = r.json()["created_at"]
+    assert datetime.fromisoformat(first_created_at).utcoffset() is not None
     r = c.post(turns + "/stream", json={"text": "FastAPI 소개"})
     assert r.status_code == 200
     assert [json.loads(line) for line in r.iter_lines()] == [
@@ -57,7 +65,11 @@ def test_conversations():
         {"type": "delta", "text": "2번째 질문을 받았습니다."},
         {"type": "done"},
     ]
-    assert len(c.get(path).json()["turns"]) == 2
+    saved = c.get(path).json()["turns"]
+    assert len(saved) == 2
+    assert saved[0]["created_at"] == first_created_at
+    assert datetime.fromisoformat(saved[1]["created_at"]) >= datetime.fromisoformat(first_created_at)
+    assert sum(record.message.startswith("turn_save_success") for record in caplog.records) == 2
     assert c.get("/api/chats?q=fastapi").json()[0]["title"] == "첫 질문"
     assert c.get("/api/chats?q=missing").json() == []
     other = signed_in("bob")
@@ -74,6 +86,34 @@ def test_provider_failure_does_not_save_turn(monkeypatch):
     r = c.post(path + "/turns", json={"text": "저장하지 않을 질문"})
     assert r.status_code == 502
     assert c.get(path).json()["turns"] == []
+
+
+def test_stream_reports_db_commit_failure(monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger=chat.logger.name)
+    client = signed_in("commit_failure")
+    path = "/api/chats/" + client.post("/api/chats").json()["id"]
+
+    class FailingCommit(psycopg.Connection):
+        def __exit__(self, *exc):
+            self.rollback()
+            super().__exit__(*exc)
+            raise psycopg.OperationalError("simulated commit failure")
+
+    original_save = chat.save_turn
+
+    def failing_save(*args):
+        with monkeypatch.context() as patch:
+            patch.setattr(chat, "connect", lambda: FailingCommit.connect(environ["DATABASE_URL"]))
+            return original_save(*args)
+
+    monkeypatch.setattr(chat, "save_turn", failing_save)
+    response = client.post(path + "/turns/stream", json={"text": "저장 실패 확인"})
+    events = [json.loads(line) for line in response.iter_lines()]
+    assert events[-1] == {"type": "error", "detail": chat.SAVE_FAILURE}
+    assert client.get(path).json()["turns"] == []
+    assert "turn_save_failure" in caplog.text
+    assert "turn_save_success" not in caplog.text
+    assert "저장 실패 확인" not in caplog.text
 
 
 def test_external_provider(monkeypatch):

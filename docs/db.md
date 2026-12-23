@@ -27,12 +27,13 @@ erDiagram
         uuid chat_id FK
         text question
         text answer
+        timestamptz created_at
     }
 ```
 
 - `accounts`: 사용자 계정 정보
 - `chats`: 사용자별 대화방 목록 (`owner`로 소유자 격리)
-- `turns`: 각 대화방에 속한 질문·답변 내역
+- `turns`: 각 대화방에 속한 질문·답변 내역과 문답 단위 저장 시각. 시각을 기록하기 전에 저장한 문답의 `created_at`은 `NULL`.
 
 ---
 

@@ -409,14 +409,16 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   font-weight: 400;
 }
 
-#list {
+#list,
+#search-results {
   display: flex;
   flex-direction: column;
   gap: 9px;
   margin: 0;
 }
 
-#list button {
+#list button,
+#desk #search-results button {
   width: 100%;
   margin: 0;
   padding: 10px;
@@ -429,7 +431,8 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   cursor: pointer;
 }
 
-#list button:hover {
+#list button:hover,
+#desk #search-results button:hover {
   background: rgba(255, 255, 255, .65);
 }
 

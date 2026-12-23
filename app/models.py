@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field, SecretStr
@@ -17,6 +18,10 @@ class Turn(BaseModel):
     answer: str
 
 
+class SavedTurn(Turn):
+    created_at: datetime | None
+
+
 class ChatRequest(BaseModel):
     session_id: UUID
     question: str
@@ -28,4 +33,4 @@ NDJSON = "application/x-ndjson"
 
 class Conversation(BaseModel):
     id: UUID = Field(default_factory=uuid4)
-    turns: list[Turn] = Field(default_factory=list)
+    turns: list[SavedTurn] = Field(default_factory=list)

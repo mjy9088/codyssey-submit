@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS turns (
     answer text NOT NULL
 );
 
+-- Existing turns have no recorded creation time.
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS created_at timestamptz;
+ALTER TABLE turns ALTER COLUMN created_at SET DEFAULT clock_timestamp();
+
 
 CREATE INDEX IF NOT EXISTS idx_chats_owner_created_at
     ON chats (owner, created_at DESC);
