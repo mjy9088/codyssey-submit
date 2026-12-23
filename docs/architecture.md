@@ -1,9 +1,15 @@
 # 백엔드 구조와 연동 기준
 
-브라우저는 FastAPI가 제공하는 app/index.html에서 같은 출처의 JSON 및 NDJSON API를 호출한다.
-app/main.py가 라우터와 입력 오류 처리를 등록하고 app/models.py가 요청과 응답 형식을 정의한다.
-app/auth.py의 current_user가 쿠키로 사용자를 확인한다. app/chat.py는 해당 사용자 범위에서만 대화를 찾고
-app/provider.py를 통해 이전 문답과 새 질문을 채팅 서비스의 HTTP 엔드포인트에 전달한다. 응답이 완료되면 문답 한 쌍을 저장한다.
+브라우저는 FastAPI가 제공하는 화면에서 같은 출처의 JSON·NDJSON API를 호출한다. `app/auth.py`는 세션 쿠키로 사용자를 확인하고 `app/chat.py`는 그 사용자의 대화만 조회한다. `app/provider.py`는 새 질문과 이전 문답을 AI 서버에 전달한다. AI 서버(`chat_provider`)는 최근 `AI_CONTEXT_LIMIT`개의 문답을 문맥으로 구성해 AI API를 호출한다. 웹 서버는 완성된 질문·답변을 PostgreSQL에 저장한다.
+
+```mermaid
+flowchart LR
+    browser["브라우저"] <-->|HTTPS| tunnel["Cloudflare Quick Tunnel"]
+    tunnel <--> web["FastAPI 웹 서버"]
+    web <--> db[("PostgreSQL")]
+    web <-->|HTTP| provider["FastAPI AI 서버"]
+    provider <-->|HTTPS| ai["AI API"]
+```
 
 ## HTTP 계약
 
@@ -25,6 +31,20 @@ app/provider.py를 통해 이전 문답과 새 질문을 채팅 서비스의 HTT
 인증 실패는 401, 없는 대화와 타인 소유 대화는 모두 404, 중복 가입이나 같은 대화에서 응답이 진행 중이면 409, 잘못된 입력은 422다. 일괄 응답 중 채팅 서비스가 실패하면 502를 반환한다.
 
 스트리밍 엔드포인트는 `delta` 이벤트로 답변 일부를 보내고 저장을 마치면 `done`을 보낸다. 채팅 서비스가 실패하면 `{"type":"error","detail":"채팅 서비스에서 답변을 받지 못했습니다."}`로 종료한다. 완료 신호 없이 끝난 외부 스트림의 답변은 저장하지 않는다.
+
+### 웹 API 예시
+
+`POST /api/login`에 `{"username":"demo_user","password":"example-password"}`를 보내면 `200`과 `{"username":"demo_user"}`, `Set-Cookie`의 `sid`가 돌아온다. 같은 세션에서 `POST /api/chats`로 대화를 만들면 `201`과 대화 UUID, 빈 `turns` 배열을 받는다.
+
+`POST /api/chats/{id}/turns`에 `{"text":"문맥은 어떻게 유지해?"}`를 보내면 `201`과 저장된 문답을 받는다. 같은 대화의 `GET /api/chats/{id}`는 이 문답을 `turns` 배열에 포함해 반환한다.
+
+```json
+{
+  "question": "문맥은 어떻게 유지해?",
+  "answer": "최근 문답을 새 질문과 함께 참고해요.",
+  "created_at": "2026-12-23T15:00:00Z"
+}
+```
 
 ## 외부 채팅 서비스 연동
 
@@ -73,7 +93,15 @@ app/db.py가 psycopg로 연결한다. 시작 시 app/schema.sql로 없는 테이
 - 제목은 첫 질문의 앞 48자다. 검색은 본인 대화에 속한 질문 또는 답변의 부분 문자열을 PostgreSQL `ILIKE`로 찾는다. [DB와 검색 인덱스 문서](db.md)에 세부 구조가 있다.
 - `created_at`은 질문·답변 한 쌍의 DB 저장 시각이다. 이전 데이터는 기록된 시각이 없어 `null`로 반환한다. 서버 로그에는 커밋 후 `turn_save_success`를, 저장 실패 시 `turn_save_failure`를 기록한다.
 - `compose.yaml`의 계정과 암호는 로컬 개발 전용이다. 로컬 접속은 127.0.0.1:55432, DB와 사용자 이름은 recall이다. 루트에서 `docker compose exec db psql -U recall -d recall`로 확인한다. pgdata 볼륨을 삭제하면 데이터가 사라진다.
-- D는 동일 출처에서 세션 쿠키를 사용하고 401이면 로그인 화면으로 돌아간다. 검색어는 URL에 포함되므로 프록시 로그에도 주의한다.
+- 웹 화면은 같은 출처로 세션 쿠키를 보내고, 세션 오류가 발생하면 로그인 화면으로 돌아간다.
+
+## 운영 로그
+
+로컬에서는 웹 서버 로그 `.local/run/server.log`와 AI 서버 로그 `.local/run/ai/server.log`를 확인한다. Compose에서는 `docker compose --profile demo logs backend chat-provider`로 두 로그를 함께 볼 수 있다.
+
+- 웹 로그의 `chat_request_received`에서 질문 요청을 확인하고, `chat_provider_failure`에서 AI 서버 호출 실패를 확인한다.
+- AI 로그의 `request_received`에 나온 `session_id`는 웹 로그의 `chat_id`와 같다. 그 줄의 `request_id`로 `ai_call_start`, `ai_call_success` 또는 `ai_call_failure`를 찾는다.
+- 웹 로그의 `turn_save_success` 또는 `turn_save_failure`에서 같은 `chat_id`의 저장 결과를 확인한다. 질문과 답변을 직접 조회하는 방법은 [DB 점검 가이드](db.md#4-db-점검)에 있다.
 
 ## 배포 준비
 
@@ -88,3 +116,12 @@ docker run --rm --network chat-recall_default -p 127.0.0.1:8000:8000 -e COOKIE_S
 컨테이너는 PORT 환경 변수(기본 8000)로 수신한다. 외부 배포 시 HTTPS를 적용하고 COOKIE_SECURE 기본값 1을 유지한다.
 상태 확인 경로는 /health다. 세션은 프로세스마다 분리되므로 단일 인스턴스와 워커 1개로만 실행한다.
 외부 공개 시 운영용 `DATABASE_URL`과 채팅 서비스 환경 변수를 설정한다. 빌드하거나 로컬 서버를 시작하는 방법은 [README](../README.md#로컬-실행)에 있다.
+
+## 팀 역할과 개인별 작업
+
+| 팀원 | 맡은 영역과 작업 |
+| --- | --- |
+| Juyeong Maing | 인증·대화 API, PostgreSQL 연결, 로컬 실행 자동화, 외부 채팅 서비스 연동과 통합 테스트 |
+| fwb056 | 질문·답변 검색, GIN 인덱스와 검색어 처리, 소유자 격리 테스트 및 DB 점검 SQL |
+| TaeDongUm | 독립 AI 서버, AI API 호출과 문맥 구성, 실패 처리와 로그, 시연 초기 구성 |
+| 손희진 | Refind 로고와 화면 시안, 회원가입·검색 UI, 사이드바와 스타일시트 |

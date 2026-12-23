@@ -1,4 +1,8 @@
--- 사용법: docker compose exec -T db psql -U postgres -d postgres < scripts/check_logs.sql
+-- 사용법: docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U recall -d recall -v owner=demo_user < scripts/check_logs.sql
+\if :{?owner}
+\else
+\set owner ''
+\endif
 
 -- 1. pg_trgm 확장 설치 여부 및 스키마 확인
 SELECT extname, nspname AS schema_name, extversion
@@ -24,25 +28,22 @@ LEFT JOIN turns t ON t.chat_id = c.id
 GROUP BY a.username
 ORDER BY last_chat_at DESC NULLS LAST, a.username;
 
--- 4. 최근 생성된 대화 로그 20건 (제목 = 첫 번째 질문 48자)
+-- 4. 최근 저장된 문답 20건. owner를 입력하면 해당 계정만 표시한다.
 SELECT
+    c.owner AS username,
     c.id AS chat_id,
-    c.owner,
-    c.created_at,
-    LEFT(COALESCE((
-        SELECT t.question
-        FROM turns t
-        WHERE t.chat_id = c.id
-        ORDER BY t.id
-        LIMIT 1
-    ), '새 대화'), 48) AS title,
-    (SELECT COUNT(*) FROM turns t WHERE t.chat_id = c.id) AS turn_count
-FROM chats c
-ORDER BY c.created_at DESC, c.id
+    t.id AS turn_id,
+    t.created_at,
+    t.question,
+    t.answer
+FROM turns t
+JOIN chats c ON c.id = t.chat_id
+WHERE :'owner' = '' OR c.owner = :'owner'
+ORDER BY t.created_at DESC NULLS LAST, t.id DESC
 LIMIT 20;
 
--- !!!!!!!!!주의: 실제 존재하는 계정명, 검색어로 바꿔서 실행하기!!!!!!!!!!
--- 데이터가 수백 건 이하로 적을 때는 PostgreSQL 옵티마이저가 Seq Scan을 자동으로 선택하는 것이 정상, 강제로 인덱스를 통해 탐색하도록 함.
+-- 5. 예시 검색어의 인덱스 실행 계획
+-- 데이터가 적을 때도 인덱스 경로를 확인할 수 있도록 점검 중에만 순차 스캔을 비활성화한다.
 SET enable_seqscan = off;
 
 EXPLAIN (ANALYZE, BUFFERS)
@@ -56,7 +57,7 @@ SELECT
         LIMIT 1
     ) AS first_question
 FROM chats c
-WHERE c.owner = 'test_user' -- 계정명 변경하기
+WHERE (:'owner' = '' OR c.owner = :'owner')
   AND EXISTS (
       SELECT 1
       FROM turns t
