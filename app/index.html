@@ -1,130 +1,493 @@
+
 <!doctype html>
 <html lang="ko">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chat Recall</title>
-<style>
-body{max-width:42rem;margin:4vh auto;padding:1rem;font:16px/1.6 system-ui;color:#183344}
-button,input{font:inherit;padding:.4rem;margin:.15rem;border:1px solid #abc;border-radius:.4rem}
-button{background:#eef6fc;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}
-</style>
-<h1>Chat Recall</h1>
-<p>대화는 저장되며 서버 재시작 후 다시 로그인해야 합니다.</p>
-<form id="account">
-<input name="username" placeholder="아이디 (영문·숫자·_ 3~32자)" required>
-<input type="password" name="password" placeholder="비밀번호 8~128자" required>
-<button value="login">로그인</button><button value="register">가입</button>
-</form>
-<section hidden id="desk">
-<strong id="name"></strong> <button id="logout">로그아웃</button>
-<form id="search"><input name="q" maxlength="100" placeholder="질문·답변 검색"><button>검색</button>
-<button type="button" id="fresh">새 대화</button></form>
-<div id="list"></div>
-<pre id="log"></pre>
-<form id="ask"><input name="text" placeholder="질문 입력" required maxlength="4000"><button>보내기</button></form>
-</section>
-<p role="status" id="status"></p>
+<title>Refind</title>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+
+<main class="auth-card">
+
+  <!-- Refind 로고 -->
+  <div class="logo-area">
+    <img src="/images/01-2refind-logo.svg" alt="Refind">
+  </div>
+
+  <!-- 회원가입 화면 -->
+  <section id="signup-view" class="auth-content">
+
+    <h1>Sign up</h1>
+    <p class="subtitle">Create your account to get started</p>
+
+    <form id="account" class="auth-form">
+
+      <input
+        name="username"
+        placeholder="User Name"
+        autocomplete="username"
+        minlength="3"
+        maxlength="32"
+        required
+      >
+
+      <input
+        type="password"
+        name="password"
+        placeholder="Password"
+        autocomplete="new-password"
+        minlength="8"
+        maxlength="128"
+        required
+      >
+
+      <input
+        type="password"
+        name="confirmPassword"
+        placeholder="Confirm Password"
+        autocomplete="new-password"
+        minlength="8"
+        maxlength="128"
+        required
+      >
+
+      <label class="terms">
+        <input type="checkbox" id="agree">
+        <span>I agree to the Terms and Privacy Policy</span>
+      </label>
+
+      <button type="submit">Sign up</button>
+
+    </form>
+
+  </section>
+
+  <!-- 로그인 화면 -->
+  <section id="login-view" class="auth-content" hidden>
+
+    <h1>Login</h1>
+    <p class="subtitle">Welcome back to Refind</p>
+
+    <form id="login-form" class="auth-form">
+
+      <input
+        name="username"
+        placeholder="User Name"
+        autocomplete="username"
+        required
+      >
+
+      <input
+        type="password"
+        name="password"
+        placeholder="Password"
+        autocomplete="current-password"
+        required
+      >
+
+      <button type="submit">Login</button>
+
+    </form>
+
+  </section>
+
+  <!-- 회원가입 / 로그인 하단 안내 -->
+  <p class="footer" id="signup-footer">
+    Already have an account?
+    <a id="to-login">Login</a>
+  </p>
+
+  <p class="footer" id="login-footer" hidden>
+    Don't have an account?
+    <a id="to-signup">Sign up</a>
+  </p>
+
+  <!-- 기존 채팅 화면 -->
+  <section hidden id="desk">
+
+    <strong id="name"></strong>
+    <button id="logout">로그아웃</button>
+
+    <form id="search">
+      <input
+        name="q"
+        maxlength="100"
+        placeholder="질문·답변 검색"
+      >
+      <button>검색</button>
+      <button type="button" id="fresh">새 대화</button>
+    </form>
+
+    <div id="list"></div>
+
+    <pre id="log"></pre>
+
+    <form id="ask">
+      <input
+        name="text"
+        placeholder="질문 입력"
+        required
+        maxlength="4000"
+      >
+      <button>보내기</button>
+    </form>
+
+  </section>
+
+  <p role="status" id="status"></p>
+
+</main>
+
 <script type="module">
+
 const el = id => document.getElementById(id)
+
 let current = null
-function showUser(name) {
-  el('desk').hidden = !name
-  el('account').hidden = !!name
-  el('name').textContent = name
-  current = null
-  for (const id of ['list','log']) el(id).replaceChildren()
-  for (const id of ['ask','search']) el(id).reset()
+
+// 회원가입 / 로그인 화면 전환
+function showAuth(mode) {
+  const signup = mode === 'signup'
+
+  el('signup-view').hidden = !signup
+  el('login-view').hidden = signup
+  el('signup-footer').hidden = !signup
+  el('login-footer').hidden = signup
+  el('status').textContent = ''
 }
-async function request(path, data) {
-  const r = await fetch('/api/'+path, data ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)} : {})
-  if (r.status === 401) showUser('')
-  if (!r.ok) {
-    const body = await r.json()
-    throw Error(typeof body.detail === 'string' ? body.detail : '입력 형식과 길이를 확인하세요.')
+
+// 로그인 사용자 화면
+function showUser(name) {
+
+  el('desk').hidden = !name
+
+  el('signup-view').hidden = !!name
+  el('login-view').hidden = true
+
+  el('signup-footer').hidden = !!name
+  el('login-footer').hidden = true
+
+  el('name').textContent = name || ''
+
+  current = null
+
+  for (const id of ['list', 'log']) {
+    el(id).replaceChildren()
   }
+
+  for (const id of ['ask', 'search']) {
+    el(id).reset()
+  }
+
+  if (!name) {
+    showAuth('signup')
+  }
+}
+
+// API 요청
+async function request(path, data) {
+
+  const r = await fetch('/api/' + path, data ? {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(data)
+  } : {})
+
+  if (r.status === 401) {
+    showUser('')
+  }
+
+  if (!r.ok) {
+
+    const body = await r.json()
+
+    throw Error(
+      typeof body.detail === 'string'
+        ? body.detail
+        : '입력 형식과 길이를 확인하세요.'
+    )
+  }
+
   return r
 }
+
 async function api(path, data) {
+
   const r = await request(path, data)
-  if (r.status !== 204) return r.json()
+
+  if (r.status !== 204) {
+    return r.json()
+  }
 }
+
+// 채팅 응답 스트림
 async function showStream(path, text) {
+
   const response = await request(path, {text})
-  if (!response.body) throw Error('응답 스트림을 열 수 없습니다.')
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+
+  if (!response.body) {
+    throw Error('응답 스트림을 열 수 없습니다.')
+  }
+
+  const reader = response.body
+    .pipeThrough(new TextDecoderStream())
+    .getReader()
+
   const log = el('log')
   const previous = log.textContent
+
   const answer = document.createTextNode('')
   let buffer = ''
-  log.append(previous ? '\n\n' : '', '나  '+text+'\n봇  ', answer)
+
+  log.append(
+    previous ? '\n\n' : '',
+    '나  ' + text + '\n봇  ',
+    answer
+  )
+
   try {
+
     while (true) {
+
       const {value, done} = await reader.read()
-      if (done) throw Error('응답이 완료되기 전에 연결이 끊겼습니다.')
+
+      if (done) {
+        throw Error('응답이 완료되기 전에 연결이 끊겼습니다.')
+      }
+
       const lines = (buffer + value).split('\n')
       buffer = lines.pop()
+
       for (const line of lines) {
+
         if (!line) continue
+
         const event = JSON.parse(line)
-        if (event.type === 'delta') answer.appendData(event.text)
-        if (event.type === 'done') return
-        if (event.type === 'error') throw Error(event.detail)
+
+        if (event.type === 'delta') {
+          answer.appendData(event.text)
+        }
+
+        if (event.type === 'done') {
+          return
+        }
+
+        if (event.type === 'error') {
+          throw Error(event.detail)
+        }
       }
     }
+
   } catch (error) {
+
     log.textContent = previous
     throw error
+
   } finally {
+
     await reader.cancel().catch(() => {})
+
   }
 }
+
+// 공통 이벤트 처리
 function run(fn) {
+
   return async event => {
+
     event.preventDefault()
+
     el('status').textContent = ''
+
     const controls = document.querySelectorAll('button')
+
     controls.forEach(b => b.disabled = true)
-    try { await fn(event) }
-    catch(e) { el('status').textContent = e.message }
-    finally { controls.forEach(b => b.disabled = false) }
+
+    try {
+
+      await fn(event)
+
+    } catch (e) {
+
+      el('status').textContent = e.message
+
+    } finally {
+
+      controls.forEach(b => b.disabled = false)
+
+    }
   }
 }
+
+// 기존 채팅 열기
 async function openChat(id) {
-  const chat = await api('chats/'+id)
+
+  const chat = await api('chats/' + id)
+
   current = id
-  el('log').textContent = chat.turns.map(t=>'나  '+t.question+'\n봇  '+t.answer).join('\n\n')
+
+  el('log').textContent = chat.turns
+    .map(t => '나  ' + t.question + '\n봇  ' + t.answer)
+    .join('\n\n')
 }
+
+// 대화 목록
 async function list() {
-  const rows = await api('chats?'+new URLSearchParams(new FormData(el('search'))))
-  el('list').replaceChildren(...rows.map(row=>{
-    const b = document.createElement('button')
-    b.textContent = row.title
-    b.onclick = run(()=>openChat(row.id))
-    return b
-  }))
-  if (!rows.length) el('list').textContent = '표시할 대화가 없습니다.'
+
+  const rows = await api(
+    'chats?' + new URLSearchParams(
+      new FormData(el('search'))
+    )
+  )
+
+  el('list').replaceChildren(
+    ...rows.map(row => {
+
+      const b = document.createElement('button')
+
+      b.textContent = row.title
+
+      b.onclick = run(() => openChat(row.id))
+
+      return b
+    })
+  )
+
+  if (!rows.length) {
+    el('list').textContent = '표시할 대화가 없습니다.'
+  }
 }
-el('account').onsubmit = run(async e=>{
-  const data = Object.fromEntries(new FormData(e.target))
-  if(e.submitter.value === 'register') await api('register',data)
-  showUser((await api('login',data)).username)
+
+// 회원가입
+el('account').onsubmit = run(async e => {
+
+  const data = Object.fromEntries(
+    new FormData(e.target)
+  )
+
+  if (data.password !== data.confirmPassword) {
+    throw Error('비밀번호가 일치하지 않습니다.')
+  }
+
+  if (!el('agree').checked) {
+    throw Error('약관에 동의해 주세요.')
+  }
+
+  // 확인용 비밀번호는 서버에 보내지 않음
+  delete data.confirmPassword
+
+  // 기존 회원가입 API 사용
+  await api('register', data)
+
+  // 가입 후 자동 로그인
+  showUser(
+    (await api('login', data)).username
+  )
+
   e.target.reset()
+
   await list()
+
 })
-el('logout').onclick = run(async ()=>{ await api('logout',{}); showUser('') })
+
+// 로그인
+el('login-form').onsubmit = run(async e => {
+
+  const data = Object.fromEntries(
+    new FormData(e.target)
+  )
+
+  showUser(
+    (await api('login', data)).username
+  )
+
+  e.target.reset()
+
+  await list()
+
+})
+
+// 로그인 화면 이동
+el('to-login').onclick = () => {
+  showAuth('login')
+}
+
+// 회원가입 화면 이동
+el('to-signup').onclick = () => {
+  showAuth('signup')
+}
+
+// 로그아웃
+el('logout').onclick = run(async () => {
+
+  await api('logout', {})
+
+  showUser('')
+
+})
+
+// 검색
 el('search').onsubmit = run(list)
-el('fresh').onclick = run(()=>{ current=null; el('log').textContent=''; el('ask').reset() })
-el('ask').onsubmit = run(async e=>{
-  const text = e.target.elements.text.value.trim()
-  if(!text) throw Error('질문을 입력하세요.')
-  if(!current) current = (await api('chats',{})).id
-  await showStream('chats/'+current+'/turns/stream', text)
-  e.target.reset()
-  el('search').reset()
-  await openChat(current)
-  await list()
+
+// 새 대화
+el('fresh').onclick = run(() => {
+
+  current = null
+
+  el('log').textContent = ''
+
+  el('ask').reset()
+
 })
-try { showUser((await api('me')).username); await list() }
-catch(e) { if(!el('desk').hidden) el('status').textContent=e.message }
+
+// 질문 전송
+el('ask').onsubmit = run(async e => {
+
+  const text = e.target.elements.text.value.trim()
+
+  if (!text) {
+    throw Error('질문을 입력하세요.')
+  }
+
+  if (!current) {
+    current = (await api('chats', {})).id
+  }
+
+  await showStream(
+    'chats/' + current + '/turns/stream',
+    text
+  )
+
+  e.target.reset()
+
+  el('search').reset()
+
+  await openChat(current)
+
+  await list()
+
+})
+
+// 최초 로그인 상태 확인
+try {
+
+  showUser((await api('me')).username)
+
+  await list()
+
+} catch (e) {
+
+  if (!el('desk').hidden) {
+    el('status').textContent = e.message
+  }
+
+}
+
 </script>
+
+</body>
 </html>
