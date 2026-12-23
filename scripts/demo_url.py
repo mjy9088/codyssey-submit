@@ -45,7 +45,7 @@ def print_public_url():
         time.sleep(2)
 
     raise SystemExit(
-        f"{problem}\nCheck the demo again with: just demo-url\n"
+        f"{problem}\nRequest a new URL with: just demo\nCheck the current URL with: just demo-url\n"
         "Local URL: http://127.0.0.1:8000"
     )
 

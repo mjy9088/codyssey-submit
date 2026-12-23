@@ -16,7 +16,15 @@ def print_url():
 
 
 def start():
-    server.compose("--profile", "demo", "up", "-d", "--build", "--wait", "--wait-timeout", "90")
+    running = server.compose("--profile", "demo", "ps", "--status", "running", "--quiet",
+                             "backend", capture_stdout=True).stdout.strip()
+    option = "--no-recreate" if running else "--build"
+    server.compose("--profile", "demo", "up", "-d", option,
+                   "--wait", "--wait-timeout", "90", "backend")
+    server.compose("--profile", "demo", "stop", "tunnel")
+    server.compose("--profile", "demo", "exec", "-T", "backend", "python", "-c",
+                   "from pathlib import Path; Path('/run/chat-recall-tunnel/cloudflared.log').unlink(missing_ok=True)")
+    server.compose("--profile", "demo", "up", "-d", "--no-deps", "tunnel")
     print_url()
 
 

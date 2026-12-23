@@ -58,14 +58,17 @@ just demo
 `just` 없이 실행하려면 Compose로 시작한 뒤 URL을 확인한다. 아래 파일 입력 리다이렉션은 POSIX 셸과 Windows CMD에서 쓸 수 있다.
 
 ```sh
-docker compose --profile demo up -d --build --wait --wait-timeout 90
+docker compose --profile demo up -d --build --wait --wait-timeout 90 backend
+docker compose --profile demo stop tunnel
+docker compose --profile demo exec -T backend python -c "from pathlib import Path; Path('/run/chat-recall-tunnel/cloudflared.log').unlink(missing_ok=True)"
+docker compose --profile demo up -d --no-deps tunnel
 docker compose --profile demo exec -T backend python - < scripts/demo_url.py
 ```
 
-시연 서비스는 백그라운드에서 실행된다. `just demo`는 임시 HTTPS 주소의 `/health`가 응답하면 `Public URL`을 출력한다. 발급 직후 DNS가 응답하지 않으면 같은 터널을 실행해 둔 채 잠시 후 `just demo-url`로 다시 확인한다.
+시연 서비스는 백그라운드에서 실행된다. `just demo`를 실행할 때마다 Quick Tunnel이 새 임시 HTTPS 주소를 발급한다. 해당 주소의 `/health`가 응답하면 `Public URL`을 출력한다. `just demo-url`로 현재 주소의 접속 상태를 확인할 수 있다.
 
 - [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)은 Cloudflare 계정, 로그인, API 키, 도메인 없이 임시 HTTPS 주소를 만든다. 위의 `AI_API_KEY`는 실제 AI 응답을 생성할 때 사용한다.
-- 시연을 마치면 `just demo-stop`으로 서비스를 종료한다. 터널을 다시 시작하면 새 임시 주소가 발급된다.
+- 시연을 마치려면 `just demo-stop`으로 서비스를 종료한다. 변경한 코드를 적용하려면 종료 후 `just demo`를 실행한다.
 - DNS 또는 HTTPS 확인이 계속 실패하면 로컬 앱은 `http://127.0.0.1:8000`에서 사용할 수 있다. 터널 연결 기록은 `docker compose --profile demo logs tunnel`에서 확인한다.
 - 계정과 대화는 로컬 실행과 같은 DB에 저장된다.
 
