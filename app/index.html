@@ -69,24 +69,54 @@
   <section id="login-view" class="auth-content" hidden>
 
     <h1>Login</h1>
-    <p class="subtitle">Welcome back to Refind</p>
+    <p class="subtitle">
+      Welcome back please login to your account
+    </p>
 
     <form id="login-form" class="auth-form">
 
-      <input
-        name="username"
-        placeholder="User Name"
-        autocomplete="username"
-        required
-      >
+      <div class="login-field">
+        <input
+          name="username"
+          placeholder="User Name"
+          autocomplete="username"
+          required
+        >
+        <span class="field-icon">
+          <svg viewBox="0 0 48 48">
+            <circle cx="24" cy="14" r="7"/>
+            <path d="M11 39c0-8 5-13 13-13s13 5 13 13"/>
+          </svg>
+        </span>
+      </div>
 
-      <input
-        type="password"
-        name="password"
-        placeholder="Password"
-        autocomplete="current-password"
-        required
-      >
+      <div class="login-field">
+        <input
+          type="password"
+          id="login-password"
+          name="password"
+          placeholder="Password"
+          autocomplete="current-password"
+          required
+        >
+        <button
+          type="button"
+          id="toggle-password"
+          class="password-toggle"
+          aria-label="비밀번호 표시"
+        >
+          <svg viewBox="0 0 48 48">
+            <path d="M5 24s7-12 19-12 19 12 19 12-7 12-19 12S5 24 5 24Z"/>
+            <circle cx="24" cy="24" r="6"/>
+            <path d="M7 41 41 7"/>
+          </svg>
+        </button>
+      </div>
+
+      <label class="remember-row">
+        <input type="checkbox" id="remember-me">
+        <span>Remember me</span>
+      </label>
 
       <button type="submit">Login</button>
 
@@ -105,35 +135,83 @@
     <a id="to-signup">Sign up</a>
   </p>
 
-  <!-- 기존 채팅 화면 -->
-  <section hidden id="desk">
+    <!-- Refind 메인 화면 -->
+    <section hidden id="desk" class="app-shell">
 
-    <strong id="name"></strong>
-    <button id="logout">로그아웃</button>
+      <!-- 왼쪽 사이드바 -->
+      <aside class="sidebar">
 
-    <form id="search">
-      <input
-        name="q"
-        maxlength="100"
-        placeholder="질문·답변 검색"
-      >
-      <button>검색</button>
-      <button type="button" id="fresh">새 대화</button>
-    </form>
+        <div class="sidebar-logo">
+          <img src="/images/01-2refind-logo.svg" alt="Refind">
+        </div>
 
-    <div id="list"></div>
+        <button type="button" id="fresh" class="new-chat-btn">
+          + 새 질문
+        </button>
 
-    <pre id="log"></pre>
+        <div class="recent-area">
+          <h2>최근 질문</h2>
+          <div id="list"></div>
+        </div>
 
-    <form id="ask">
-      <input
-        name="text"
-        placeholder="질문 입력"
-        required
-        maxlength="4000"
-      >
-      <button>보내기</button>
-    </form>
+        <div class="sidebar-bottom">
+          <span class="user-info">
+            <span class="user-symbol">♙</span>
+            <strong id="name"></strong>
+          </span>
+          <button type="button" id="logout" class="logout-btn">
+            로그아웃
+          </button>
+        </div>
+
+      </aside>
+
+      <!-- 중앙 작업 영역 -->
+      <main class="workspace">
+
+        <h1>무엇이 궁금하세요?</h1>
+
+        <!-- 질문 입력 -->
+        <form id="ask" class="question-card">
+
+          <textarea
+            name="text"
+            placeholder="궁금한 내용을 입력해 주세요."
+            required
+            maxlength="4000"
+          ></textarea>
+
+          <button type="submit" class="question-btn">
+            질문하기
+          </button>
+
+        </form>
+
+        <!-- AI 답변 표시 -->
+        <pre id="log"></pre>
+
+        <!-- 이전 대화 검색 -->
+        <section class="history-area">
+
+          <h2>이전에 물어본 내용 다시 찾아요</h2>
+
+          <form id="search" class="search-form">
+
+            <input
+              name="q"
+              maxlength="100"
+              placeholder="질문이나 답변을 검색해 주세요."
+            >
+
+            <button type="submit">
+              검색
+            </button>
+
+          </form>
+
+        </section>
+
+    </main>
 
   </section>
 
@@ -412,6 +490,20 @@ el('login-form').onsubmit = run(async e => {
 })
 
 // 로그인 화면 이동
+
+// 비밀번호 표시 / 숨기기
+el('toggle-password').onclick = () => {
+  const password = el('login-password')
+  const visible = password.type === 'password'
+
+  password.type = visible ? 'text' : 'password'
+
+  el('toggle-password').setAttribute(
+    'aria-label',
+    visible ? '비밀번호 숨기기' : '비밀번호 표시'
+  )
+}
+
 el('to-login').onclick = () => {
   showAuth('login')
 }

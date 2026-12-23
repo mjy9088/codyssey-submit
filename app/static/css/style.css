@@ -1,6 +1,26 @@
+/* =========================================
+   Refind - 통합 스타일시트
+   ========================================= */
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+}
+
+:root {
+  color-scheme: light;
+  --text: #172337;
+  --muted: #526078;
+  --teal: #087e73;
+  --teal-hover: #066c63;
+  --page-bg: #e5e6e7;
+  --card-bg: #dedfe1;
+  --input-bg: #f8f8f8;
+}
+
+html {
+  min-height: 100%;
 }
 
 body {
@@ -11,9 +31,22 @@ body {
   justify-content: center;
   align-items: center;
   background: #d5d6d8;
-  color: #172337;
+  color: var(--text);
   font-family: system-ui, sans-serif;
 }
+
+[hidden] {
+  display: none !important;
+}
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* =========================================
+   회원가입 / 인증 화면
+   ========================================= */
 
 .auth-card {
   position: relative;
@@ -23,21 +56,12 @@ body {
   padding: 30px 38px;
   border: 3px solid #f8f8f8;
   border-radius: 20px;
-  background: #dedfe1;
-
+  background: var(--card-bg);
   box-shadow:
-    /* 아래쪽 기본 입체 그림자 */
-    8px 12px 20px rgba(0,0,0,.14),
-
-    /* 왼쪽 블러: 이전과 이번의 중간 강도 */
-    -8px 0 18px 2px rgba(255,255,255,.55),
-
-    /* 오른쪽 블러: 현재보다 폭과 밝기를 절반 정도로 */
-    10px 0 16px 3px rgba(255,255,255,.38),
-
-    /* 내부 하이라이트 */
-    inset 2px 2px 4px rgba(255,255,255,.9);
-
+    8px 12px 20px rgba(0, 0, 0, .14),
+    -8px 0 18px 2px rgba(255, 255, 255, .55),
+    10px 0 16px 3px rgba(255, 255, 255, .38),
+    inset 2px 2px 4px rgba(255, 255, 255, .9);
   transform: scale(1.08);
 }
 
@@ -48,9 +72,9 @@ body {
 }
 
 .logo-area img {
+  display: block;
   width: 200px;
   height: auto;
-  display: block;
 }
 
 .auth-content {
@@ -63,15 +87,15 @@ body {
 
 .auth-content h1 {
   margin: 0 0 10px;
-  font-size: 34px;
+  color: var(--text);
+  font-size: 39px;
   line-height: 1.2;
   font-weight: 700;
-  color: #172337;
 }
 
 .subtitle {
   margin: 0 0 26px;
-  color: #526078;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -85,63 +109,62 @@ body {
   width: 100%;
   height: 46px;
   padding: 0 16px;
-
-  border: 1px solid rgba(255,255,255,.95);
+  border: 1px solid rgba(255, 255, 255, .95);
   border-radius: 15px;
-
-  background: linear-gradient(
-    145deg,
-    #ffffff,
-    #f4f4f4
-  );
-
+  outline: none;
+  background: linear-gradient(145deg, #fff, #f4f4f4);
   color: #26364c;
   font: inherit;
   font-size: 14px;
-  outline: none;
-
   box-shadow:
-    7px 8px 13px rgba(0,0,0,.17),
-    -6px -6px 12px rgba(255,255,255,.85),
-    inset 2px 2px 4px rgba(255,255,255,1),
-    inset -2px -3px 5px rgba(0,0,0,.035);
+    7px 8px 13px rgba(0, 0, 0, .17),
+    -6px -6px 12px rgba(255, 255, 255, .85),
+    inset 2px 2px 4px #fff,
+    inset -2px -3px 5px rgba(0, 0, 0, .035);
 }
 
 .auth-form input:focus {
   border-color: #16877c;
 }
 
-.terms {
+.terms,
+.remember-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   margin: 2px 0 7px;
-  color: #526078;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.terms {
+  gap: 8px;
   font-size: 12px;
 }
 
-.terms input {
-  width: 15px;
-  height: 15px;
-  accent-color: #087e73;
+.terms input,
+.remember-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--teal);
 }
 
 .auth-form button {
   width: 100%;
   height: 47px;
-  border: none;
+  border: 0;
   border-radius: 12px;
-  background: #087e73;
-  color: white;
+  background: var(--teal);
+  color: #fff;
   font: inherit;
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 4px 7px 12px rgba(0,0,0,.16);
+  box-shadow: 4px 7px 12px rgba(0, 0, 0, .16);
 }
 
 .auth-form button:hover {
-  background: #066c63;
+  background: var(--teal-hover);
 }
 
 .auth-form button:disabled,
@@ -156,48 +179,139 @@ body {
   left: 0;
   width: 100%;
   margin: 0;
-  text-align: center;
-  color: #526078;
+  color: var(--muted);
   font-size: 12px;
+  text-align: center;
 }
 
 .footer a {
   color: #2563c9;
   font-weight: 700;
-  cursor: pointer;
   text-decoration: underline;
+  cursor: pointer;
 }
 
 #status {
   position: absolute;
+  right: 20px;
   bottom: 55px;
   left: 20px;
-  right: 20px;
   margin: 0;
-  text-align: center;
   color: #b42318;
   font-size: 12px;
+  text-align: center;
+}
+
+/* 로그인 입력 아이콘 */
+
+#login-view .subtitle {
+  max-width: 100%;
+  margin-bottom: 26px;
+  line-height: 1.5;
+}
+
+.login-field {
+  position: relative;
+  width: 100%;
+}
+
+.login-field input {
+  padding-right: 48px !important;
+}
+
+.field-icon,
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 17px;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+
+.field-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.field-icon svg,
+.password-toggle svg {
+  display: block;
+  width: 22.5px;
+  height: 22.5px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.password-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px !important;
+  height: 28px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+/* =========================================
+   로그인 후 메인 화면
+   ========================================= */
+
+body:has(#desk:not([hidden])) {
+  display: block;
+  width: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
+  padding: 0;
+  overflow: hidden;
+  background: var(--page-bg);
+}
+
+body:has(#desk:not([hidden])) > .auth-card {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+body:has(#desk:not([hidden])) > .auth-card > .logo-area {
+  display: none;
 }
 
 #desk {
-  padding-top: 100px;
+  padding-top: 40px;
 }
 
 #desk input {
-  font: inherit;
-  padding: 8px;
   margin: 5px 0;
+  padding: 8px;
   border: 1px solid #abc;
   border-radius: 7px;
+  font: inherit;
 }
 
 #desk button {
-  font: inherit;
-  padding: 7px 12px;
   margin: 3px;
+  padding: 7px 12px;
   border: 1px solid #abc;
   border-radius: 7px;
   background: #eef6fc;
+  font: inherit;
   cursor: pointer;
 }
 
@@ -209,20 +323,308 @@ body {
   max-width: 100%;
 }
 
-#list {
+/* 전체 화면: 위쪽과 왼쪽 여백을 동일하게 40px */
+.app-shell {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin: 12px 0;
+  align-items: stretch;
+  gap: 28px;
+  width: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
+  padding: 40px;
+  overflow: hidden;
+  background: #e5e6e7;
 }
 
-pre {
+/* 왼쪽 사이드바: 기존 260px에서 약 15% 확대 */
+.sidebar {
+  position: relative;
+  display: flex;
+  flex: 0 0 299px;
+  flex-direction: column;
+  min-height: 0;
+  height: calc(100dvh - 80px);
+  padding: 28px 26px 24px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 2px solid #f8f8f8;
+  border-radius: 24px;
+  background: #eff0f1;
+  box-shadow:
+    8px 12px 20px rgba(0, 0, 0, .12),
+    -8px 0 18px 2px rgba(255, 255, 255, .55),
+    inset 2px 2px 4px rgba(255, 255, 255, .9);
+}
+
+/* 사이드바 로고 및 상단 버튼 */
+.sidebar-logo {
+  display: flex;
+  justify-content: flex-start;
+  margin: 8px 0 18px 0;
+  padding-left: 0;
+}
+
+.sidebar-logo img {
+  display: block;
+  width: 190px;
+  height: auto;
+}
+
+.new-chat-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 54px;
+  margin-top: 0;
+  padding: 0 26px;
+  border: 1px solid #68727e;
+  border-radius: 14px;
+  background: #68727e;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: left;
+  box-shadow:
+    5px 7px 12px rgba(0, 0, 0, .14),
+    -4px -4px 10px rgba(255, 255, 255, .65);
+  cursor: pointer;
+}
+
+.new-chat-btn:hover {
+  background: #59636f;
+}
+
+/* 최근 질문 목록 */
+.recent-area {
+  flex: 1;
+  min-height: 0;
+  margin-top: 42px;
+  overflow-y: auto;
+}
+
+.recent-area h2 {
+  margin: 0 0 20px;
+  color: #77808c;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+#list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0;
+}
+
+#list button {
+  width: 100%;
+  margin: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #26364c;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+#list button:hover {
+  background: rgba(255, 255, 255, .65);
+}
+
+/* 사이드바 하단 사용자 정보 */
+.sidebar-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, .9);
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: #26364c;
+  font-size: 13px;
+}
+
+.user-info strong {
+  overflow-wrap: anywhere;
+}
+
+.user-symbol {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.logout-btn {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid #c7d5df;
+  border-radius: 10px;
+  background: #eaf4fc;
+  color: #26364c;
+  cursor: pointer;
+}
+
+/* 중앙 작업 영역 */
+.workspace {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 145px 6% 60px;
+  overflow-y: auto;
+}
+
+.workspace > h1 {
+  margin: 0 0 34px;
+  color: var(--text);
+  font-size: 32px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* 질문 입력 카드 */
+.question-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 800px;
+  min-height: 200px;
+  padding: 24px;
+  border: 2px solid #fff;
+  border-radius: 20px;
+  background: var(--card-bg);
+  box-shadow:
+    8px 12px 20px rgba(0, 0, 0, .13),
+    -6px -6px 14px rgba(255, 255, 255, .7),
+    inset 2px 2px 4px rgba(255, 255, 255, .9);
+}
+
+.question-card textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 105px;
+  padding: 8px;
+  resize: vertical;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #26364c;
+  font: inherit;
+  font-size: 15px;
+}
+
+.question-btn {
+  align-self: flex-start;
+  min-width: 110px;
+  min-height: 42px;
+  margin: 12px 0 0;
+  border: 1px solid #c7d5df;
+  border-radius: 10px;
+  background: #eaf4fc;
+  color: var(--teal);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* AI 답변 */
+#log {
+  width: 100%;
+  max-width: 800px;
+  margin: 30px 0;
+  color: #26364c;
+  font: inherit;
+  line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-[hidden] {
-  display: none !important;
+/* 이전 대화 검색 */
+.history-area {
+  width: 100%;
+  max-width: 800px;
+  margin-top: 55px;
+}
+
+.search-form {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+}
+
+.search-form input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 15px;
+  border: 1px solid #c7d5df;
+  border-radius: 10px;
+  background: var(--input-bg);
+  color: #26364c;
+  box-shadow: 4px 6px 12px rgba(0, 0, 0, .1);
+}
+
+.search-form button {
+  min-width: 85px;
+  margin: 0;
+  border: 1px solid #c7d5df;
+  border-radius: 10px;
+  background: #eaf4fc;
+  color: var(--teal);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* =========================================
+   반응형 화면
+   ========================================= */
+
+@media (max-width: 760px) {
+  body:has(#desk:not([hidden])) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: auto;
+  }
+
+  .app-shell {
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
+    padding: 16px;
+    overflow: visible;
+  }
+
+  .sidebar {
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    min-height: 420px;
+  }
+
+  .workspace {
+    min-height: 0;
+    padding: 55px 10px;
+    overflow: visible;
+  }
+
+  .workspace > h1 {
+    font-size: 25px;
+  }
+
+  .question-card {
+    min-height: 180px;
+  }
 }
 
 @media (max-width: 480px) {
@@ -236,11 +638,55 @@ pre {
   }
 
   .auth-content {
-    left: 25px;
     right: 25px;
+    left: 25px;
   }
 
   .logo-area {
     right: 25px;
   }
+
+  .sidebar {
+    padding: 24px 18px;
+  }
+
+  .sidebar-logo img {
+    width: 130px;
+  }
+
+  .search-form {
+    gap: 8px;
+  }
+
+  .search-form button {
+    min-width: 72px;
+  }
+}
+
+/* 메인 화면 상단 여백 보정 */
+#desk .app-shell {
+  padding-top: 40px !important;
+}
+
+/* 새 질문 버튼 회색 배경 강제 적용 */
+#desk .new-chat-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 26px;
+  background: #68727e !important;
+  border: 1px solid #68727e !important;
+  color: #ffffff !important;
+  text-align: left;
+}
+
+#desk .new-chat-btn:hover {
+  background: #59636f !important;
+}
+
+/* 최근 질문이 없을 때 글씨 */
+#desk #list {
+  color: #89919b;
+  font-size: 13px;
+  font-weight: 300;
 }
