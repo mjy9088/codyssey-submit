@@ -145,8 +145,8 @@
           <img src="/images/01-2refind-logo.svg" alt="Refind">
         </div>
 
-        <button type="button" id="fresh" class="new-chat-btn">
-          + 새 질문
+        <button type="button" id="home" class="home-btn">
+          홈
         </button>
 
         <div class="recent-area">
@@ -167,40 +167,18 @@
       </aside>
 
       <!-- 중앙 작업 영역 -->
-      <main class="workspace">
+      <main id="workspace" class="workspace">
 
-        <h1>무엇이 궁금하세요?</h1>
-
-        <!-- 질문 입력 -->
-        <form id="ask" class="question-card">
-
-          <textarea
-            name="text"
-            placeholder="궁금한 내용을 입력해 주세요."
-            required
-            maxlength="4000"
-          ></textarea>
-
-          <button type="submit" class="question-btn">
-            질문하기
-          </button>
-
-        </form>
-
-        <p id="question-status" role="status"></p>
-
-        <!-- AI 답변 표시 -->
-        <pre id="log"></pre>
+        <h1 id="home-title">무엇이 궁금하세요?</h1>
 
         <!-- 이전 대화 검색 -->
-        <section class="history-area">
-
-          <h2>이전에 물어본 내용 다시 찾아요</h2>
+        <section id="history" class="history-area" aria-label="이전 대화 검색">
 
           <form id="search" class="search-form">
 
             <input
               name="q"
+              aria-label="대화 검색어"
               maxlength="100"
               placeholder="질문이나 답변을 검색해 주세요."
             >
@@ -215,6 +193,19 @@
 
         </section>
 
+        <pre id="log" aria-label="대화 내용" hidden></pre>
+        <form id="ask" class="question-card">
+          <textarea
+            name="text"
+            aria-label="질문"
+            placeholder="궁금한 내용을 입력해 주세요."
+            required
+            maxlength="4000"
+          ></textarea>
+          <button type="submit" class="question-btn">질문하기</button>
+        </form>
+        <p id="question-status" role="status"></p>
+
     </main>
 
   </section>
@@ -228,6 +219,14 @@
 const el = id => document.getElementById(id)
 
 let current = null
+
+function showChatView() {
+  const inChat = current !== null
+  el('home-title').hidden = inChat
+  el('history').hidden = inChat
+  el('log').hidden = !inChat
+  el('workspace').classList.toggle('chat-view', inChat)
+}
 
 // 회원가입 / 로그인 화면 전환
 function showAuth(mode) {
@@ -254,6 +253,7 @@ function showUser(name) {
   el('name').textContent = name || ''
 
   current = null
+  showChatView()
 
   for (const id of ['list', 'log', 'question-status', 'search-status', 'search-results']) {
     el(id).replaceChildren()
@@ -416,20 +416,22 @@ async function openChat(id) {
   const chat = await api('chats/' + id)
 
   current = id
+  showChatView()
   el('question-status').textContent = ''
 
   el('log').textContent = chat.turns
     .map(t => '나  ' + t.question + '\n봇  ' + t.answer)
     .join('\n\n')
+  el('log').scrollIntoView({block: 'start'})
 }
 
 // 대화 목록
-function renderChats(container, chats, onOpen = openChat) {
+function renderChats(container, chats) {
   container.replaceChildren(...chats.map(chat => {
     const button = document.createElement('button')
     button.type = 'button'
     button.textContent = chat.title
-    button.onclick = run(() => onOpen(chat.id))
+    button.onclick = run(() => openChat(chat.id))
     return button
   }))
 }
@@ -453,10 +455,7 @@ async function search(event) {
   try {
     const chats = await api('chats?' + new URLSearchParams({q: keyword}))
     status.textContent = chats.length ? `검색 결과 ${chats.length}건` : '일치하는 대화가 없습니다.'
-    renderChats(results, chats, async id => {
-      await openChat(id)
-      el('log').scrollIntoView({block: 'start'})
-    })
+    renderChats(results, chats)
   } catch (error) {
     status.textContent = error.message
   }
@@ -547,16 +546,16 @@ el('logout').onclick = run(async () => {
 // 검색
 el('search').onsubmit = run(search)
 
-// 새 대화
-el('fresh').onclick = run(() => {
-
+// 홈
+el('home').onclick = run(() => {
   current = null
+  showChatView()
 
   el('log').textContent = ''
   el('question-status').textContent = ''
 
   el('ask').reset()
-
+  el('workspace').scrollTop = 0
 })
 
 // 질문 전송
@@ -571,6 +570,7 @@ el('ask').onsubmit = run(async e => {
 
   if (!current) {
     current = (await api('chats', {})).id
+    showChatView()
   }
 
   await showStream(
@@ -579,13 +579,7 @@ el('ask').onsubmit = run(async e => {
   )
 
   e.target.reset()
-
-  el('search').reset()
-  el('search-status').textContent = ''
-  el('search-results').replaceChildren()
-
-  await openChat(current)
-
+  e.target.scrollIntoView({block: 'end'})
   await list()
 
 }, 'question-status')

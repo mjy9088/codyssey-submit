@@ -372,7 +372,7 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   transform: translateX(-49px);
 }
 
-.new-chat-btn {
+.home-btn {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -389,7 +389,7 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   text-align: left;
 }
 
-.new-chat-btn:hover {
+.home-btn:hover {
   background: #59636f;
 }
 
@@ -485,12 +485,17 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   align-items: center;
   min-width: 0;
   min-height: 0;
-  padding: 145px 6% 60px;
+  gap: 24px;
+  padding: clamp(44px, 14vh, 145px) 6% 48px;
   overflow-y: auto;
 }
 
+.workspace.chat-view {
+  padding-top: 32px;
+}
+
 .workspace > h1 {
-  margin: 0 0 34px;
+  margin: 0;
   color: var(--text);
   font-size: 32px;
   font-weight: 700;
@@ -500,6 +505,7 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
 /* 질문 입력 카드 */
 .question-card {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   width: 100%;
   max-width: 800px;
@@ -549,7 +555,7 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
 #log {
   width: 100%;
   max-width: 800px;
-  margin: 30px 0;
+  margin: 0;
   color: #26364c;
   font: inherit;
   line-height: 1.7;
@@ -561,7 +567,6 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
 .history-area {
   width: 100%;
   max-width: 800px;
-  margin-top: 55px;
 }
 
 .search-form {
