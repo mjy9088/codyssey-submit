@@ -11,8 +11,6 @@ from dotenv import load_dotenv
 from app.models import Turn
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
-DEFAULT_API_URL = "https://copa.codyssey.kr/v1/chat/completions"
-DEFAULT_MODEL = "gpt-5.4-mini"
 SYSTEM_PROMPT = "You are a helpful assistant. Answer in the language used by the user."
 
 
@@ -101,14 +99,16 @@ def get_ai_settings() -> AISettings:
     if not api_key:
         raise AIConfigurationError("AI_API_KEY is required")
 
-    api_url = (
-        os.getenv("AI_API_URL", "").strip()
-        or DEFAULT_API_URL
-    )
-    model = (
-        os.getenv("AI_MODEL", "").strip()
-        or DEFAULT_MODEL
-    )
+    api_url = os.getenv("AI_API_URL", "").strip()
+    
+    if not api_url:
+        raise AIConfigurationError("AI_API_URL is required")
+    
+    model = os.getenv("AI_MODEL", "").strip()
+    
+    if not model:
+        raise AIConfigurationError("AI_MODEL is required")
+    
 
     try:
         timeout = float(os.getenv("AI_TIMEOUT", "20"))
