@@ -10,9 +10,14 @@ import sys
 import server
 
 
+def print_url():
+    with (server.ROOT / "scripts" / "demo_url.py").open(encoding="utf-8") as probe:
+        server.compose("--profile", "demo", "exec", "-T", "backend", "python", "-", stdin=probe)
+
+
 def start():
-    server.compose("--profile", "demo", "up", "--build", "--abort-on-container-exit",
-                   "--attach", "chat-provider", "--attach", "tunnel")
+    server.compose("--profile", "demo", "up", "-d", "--build", "--wait", "--wait-timeout", "90")
+    print_url()
 
 
 def stop():

@@ -1,6 +1,7 @@
 set windows-shell := ["cmd.exe", "/D", "/C"]
 
 compose := "docker compose"
+demo_probe := compose + " --profile demo exec -T backend python - < scripts/demo_url.py"
 
 [private]
 default:
@@ -30,7 +31,12 @@ test:
 
 # Start the demo with real AI and a public URL
 demo:
-    @{{compose}} --profile demo up --build --abort-on-container-exit --attach chat-provider --attach tunnel
+    @{{compose}} --profile demo up -d --build --wait --wait-timeout 90
+    @{{demo_probe}}
+
+# Verify and print the current Quick Tunnel URL
+demo-url:
+    @{{demo_probe}}
 
 demo-stop:
     @{{compose}} --profile demo stop

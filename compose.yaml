@@ -28,6 +28,7 @@ services:
         exec uvicorn app.main:app --host 0.0.0.0 --port "$$PORT" --workers 1 --no-access-log
     volumes:
       - provider-key:/run/chat-recall:ro
+      - tunnel-log:/run/chat-recall-tunnel:ro
     environment:
       DATABASE_URL: postgresql://recall:recall_local_only@db:5432/recall
       CHAT_PROVIDER_URL: http://chat-provider:8001/chat
@@ -82,7 +83,10 @@ services:
   tunnel:
     profiles: ["demo"]
     image: cloudflare/cloudflared:2026.12.2
-    command: ["tunnel", "--no-autoupdate", "--url", "http://backend:8000"]
+    user: "10001:10001"
+    command: ["tunnel", "--no-autoupdate", "--url", "http://backend:8000", "--logfile", "/run/chat-recall-tunnel/cloudflared.log"]
+    volumes:
+      - tunnel-log:/run/chat-recall-tunnel
     depends_on:
       backend:
         condition: service_healthy
@@ -90,3 +94,4 @@ services:
 volumes:
   pgdata:
   provider-key:
+  tunnel-log:

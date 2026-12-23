@@ -19,11 +19,11 @@ SERVICES = {
 }
 
 
-def compose(*args, capture_stdout=False):
+def compose(*args, capture_stdout=False, stdin=None):
     return subprocess.run([
         "docker", "compose", "--project-directory", str(ROOT),
         "-f", str(ROOT / "compose.yaml"), *args,
-    ], check=True, text=True, stdout=subprocess.PIPE if capture_stdout else None)
+    ], check=True, text=True, stdin=stdin, stdout=subprocess.PIPE if capture_stdout else None)
 
 
 def docker_ready():
