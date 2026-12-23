@@ -310,8 +310,9 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   padding: 7px 12px;
   border: 1px solid #abc;
   border-radius: 7px;
-  background: #eef6fc;
+  background: #68727e;
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -360,14 +361,15 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
 .sidebar-logo {
   display: flex;
   justify-content: flex-start;
-  margin: 8px 0 18px 0;
-  padding-left: 0;
+  margin: 8px 8px 23px 0;
+  padding-left: -10px;
 }
 
 .sidebar-logo img {
   display: block;
-  width: 190px;
+  width: 210px;
   height: auto;
+  transform: translateX(-49px);
 }
 
 .new-chat-btn {
@@ -375,9 +377,9 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   align-items: center;
   justify-content: flex-start;
   width: 100%;
-  min-height: 54px;
+  min-height: 30px;
   margin-top: 0;
-  padding: 0 26px;
+  padding-left: 55px;
   border: 1px solid #68727e;
   border-radius: 14px;
   background: #68727e;
@@ -385,10 +387,6 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   font-size: 17px;
   font-weight: 700;
   text-align: left;
-  box-shadow:
-    5px 7px 12px rgba(0, 0, 0, .14),
-    -4px -4px 10px rgba(255, 255, 255, .65);
-  cursor: pointer;
 }
 
 .new-chat-btn:hover {
@@ -401,6 +399,7 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   min-height: 0;
   margin-top: 42px;
   overflow-y: auto;
+  padding-left: 13px;
 }
 
 .recent-area h2 {
@@ -470,7 +469,8 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   border: 1px solid #c7d5df;
   border-radius: 10px;
   background: #eaf4fc;
-  color: #26364c;
+  color: #ffffff;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -668,25 +668,15 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   padding-top: 40px !important;
 }
 
-/* 새 질문 버튼 회색 배경 강제 적용 */
-#desk .new-chat-btn {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding-left: 26px;
-  background: #68727e !important;
-  border: 1px solid #68727e !important;
-  color: #ffffff !important;
-  text-align: left;
-}
-
-#desk .new-chat-btn:hover {
-  background: #59636f !important;
-}
-
 /* 최근 질문이 없을 때 글씨 */
 #desk #list {
   color: #89919b;
   font-size: 13px;
   font-weight: 300;
+}
+
+#name {
+  font-size: 17px;
+  font-weight: 400;
+  color: #26364c;
 }
