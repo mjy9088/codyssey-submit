@@ -82,13 +82,17 @@ def test_conversations(caplog):
     assert other.post(turns + "/stream", json={"text": "침입"}).status_code == 404
 
 
-def test_provider_failure_does_not_save_turn(monkeypatch):
+def test_provider_failure_does_not_save_turn(monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger=chat.logger.name)
     c = signed_in("provider_error")
     path = "/api/chats/" + c.post("/api/chats").json()["id"]
     monkeypatch.setenv("CHAT_PROVIDER_URL", "invalid-url")
     r = c.post(path + "/turns", json={"text": "저장하지 않을 질문"})
     assert r.status_code == 502
     assert c.get(path).json()["turns"] == []
+    assert "chat_request_received" in caplog.text
+    assert "chat_provider_failure" in caplog.text
+    assert "저장하지 않을 질문" not in caplog.text
 
 
 def test_stream_reports_db_commit_failure(monkeypatch, caplog):

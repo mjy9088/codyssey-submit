@@ -12,3 +12,17 @@ Chat Recall은 팀 과제다. 팀의 목표는 과제 요구사항을 충족해 
 - 명시적인 브랜치 전략을 사용하고 GitHub PR을 병합한 기록을 남긴다.
 - 팀원별로 유의미한 커밋을 10회 이상 남긴다.
 - 문서에 팀 역할과 개인별 작업 요약을 포함한다.
+
+## 제출 전 확인
+
+| 요구사항 | 확인할 곳 | 확인 결과 |
+| --- | --- | --- |
+| 공개 저장소와 소개 | [GitHub 저장소](https://github.com/my-trash-bin/261220-team-project), [README](README.md) | 공개 저장소와 문제 정의·대상·시나리오 확인 |
+| 로그인 후 AI 질문·응답, 문맥, 입력 검증 및 실패 처리 | [아키텍처와 API 예시](docs/architecture.md), `just test` | 웹 세션 및 소유자 검사, 이전 문답 전달, AI 오류·타임아웃을 테스트로 확인 |
+| 계정별 문답·시각 조회와 운영 로그 | [DB 점검 가이드](docs/db.md), [SQL](scripts/check_logs.sql) | SQL로 계정, 저장 시각, 질문과 답변을 확인할 수 있다. 웹과 AI 로그는 대화 ID로 대조한다. |
+| 배포, 환경 변수, 민감정보 | [README](README.md), [.env.example](.env.example), [.gitignore](.gitignore) | `just demo`가 실제 AI와 Quick Tunnel을 시작한다. 평가에 제출할 URL은 평가 시점에 외부 네트워크에서 로그인과 질문까지 확인한 뒤 확정한다. |
+| 작업 브랜치와 PR 병합 | [AI 서버 PR #2](https://github.com/my-trash-bin/261220-team-project/pull/2), [설정 정리 PR #9](https://github.com/my-trash-bin/261220-team-project/pull/9) | 두 PR이 `main`에 병합됐다. |
+| 팀 역할과 개인별 작업 | [README](README.md#팀-역할과-개인별-작업), [기술 문서](docs/architecture.md#팀-역할과-개인별-작업) | 역할과 실제 수행한 작업을 확인한다. |
+| 팀원별 유의미한 커밋 10회 이상 | `git shortlog -sn --no-merges origin/main` 후 커밋별 변경 검토 | `c56ce1b` 기준 Juyeong Maing 20건, TaeDongUm 14건, fwb056 12건, 손희진 9건이다. 병합 커밋을 제외한 수치이며, 9건인 팀원은 본인 작업을 반영해야 한다. |
+
+작은 팀의 초기 통합 단계에서는 `main`을 공통 통합 브랜치로 쓰고 소규모 수정은 직접 반영했다. 웹·DB·AI가 함께 바뀌는 동안 별도의 `develop`을 운영하면 동일 변경을 두 브랜치에서 동기화해야 한다. AI 서버 추가나 설정 변경처럼 검토할 내용이 있는 작업은 별도 브랜치와 PR로 진행해 검토와 병합 이력을 남겼다.

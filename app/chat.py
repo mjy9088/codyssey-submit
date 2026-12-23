@@ -42,7 +42,9 @@ async def active_chat(chat_id: UUID, user: str = Depends(current_user)):
         raise HTTPException(409, "이 대화의 응답이 이미 진행 중입니다.")
     active_sessions.add(session)
     try:
-        yield await run_in_threadpool(owned, chat_id, user)
+        chat = await run_in_threadpool(owned, chat_id, user)
+        logger.info("chat_request_received chat_id=%s", chat_id)
+        yield chat
     finally:
         active_sessions.remove(session)
 
@@ -87,6 +89,7 @@ async def ask(data: Question, chat: Conversation = Depends(active_chat, scope="r
     try:
         answer = await reply(ChatRequest(session_id=chat.id, question=data.text, history=tuple(chat.turns)))
     except ProviderError:
+        logger.warning("chat_provider_failure chat_id=%s", chat.id)
         raise HTTPException(502, PROVIDER_FAILURE) from None
     turn = Turn(question=data.text, answer=answer)
     return await run_in_threadpool(save_turn, chat.id, user, turn)
@@ -112,6 +115,7 @@ async def ask_stream(data: Question, chat: Conversation = Depends(active_chat, s
             if not answer.strip():
                 raise ProviderError("Empty chat stream answer")
         except ProviderError:
+            logger.warning("chat_provider_failure chat_id=%s", chat.id)
             yield stream_event("error", detail=PROVIDER_FAILURE)
             return
         turn = Turn(question=data.text, answer=answer)

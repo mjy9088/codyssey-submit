@@ -1,6 +1,6 @@
 # DB 설계 및 검색 최적화
 
-이 문서는 **Chat Recall** 프로젝트의 PostgreSQL 스키마 구조, 인덱스 설계 이유, 검색 쿼리 개선 내용, 그리고 DB 점검 스크립트 실행 방법을 정리합니다.
+Chat Recall은 PostgreSQL에 계정, 대화방, 문답을 저장한다. 아래 점검 스크립트는 실행 중인 Compose DB에서 문답과 검색 실행 계획을 조회한다.
 
 ---
 
@@ -61,22 +61,29 @@ erDiagram
 
 ---
 
-## 4. DB 점검 및 실행 계획 확인 (`scripts/check_logs.sql`)
+## 4. DB 점검
 
-`scripts/check_logs.sql` 스크립트는 다음 항목을 한 번에 점검합니다.
+`scripts/check_logs.sql`은 다음 항목을 조회한다.
 
 1. `pg_trgm` 확장 설치 여부 및 스키마 확인
 2. `chats` / `turns` 테이블의 생성된 인덱스 목록 확인
 3. 계정별 대화방 수 및 전체 문답 수 집계
-4. 최근 생성된 대화 로그 20건 조회
+4. 최근 문답 20건의 소유자, 생성 시각, 질문과 답변
 5. 검색 쿼리의 `EXPLAIN (ANALYZE, BUFFERS)` 실행 계획 확인
 
 ### 실행 방법
 
-PostgreSQL 컨테이너(`chat-recall-db-1`)가 실행 중인 상태에서 아래 명령어를 실행합니다.
+PostgreSQL 컨테이너가 실행 중일 때 저장소 루트에서 아래 명령을 실행한다. `demo_user`는 조회할 계정으로 바꾼다. `-v owner=demo_user`를 생략하면 전체 계정의 최근 문답을 조회한다.
 
 ```sh
-docker exec -i chat-recall-db-1 psql -U recall -d recall < scripts/check_logs.sql
+docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U recall -d recall -v owner=demo_user < scripts/check_logs.sql
+```
+
+PowerShell에서는 파일을 파이프로 전달한다.
+
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Get-Content -Raw -Encoding UTF8 scripts/check_logs.sql | docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U recall -d recall -v owner=demo_user
 ```
 
 > **참고**: 데이터가 수백 건 이하로 적을 때는 PostgreSQL 옵티마이저가 인덱스보다 전체 스캔(`Seq Scan`)을 선택하는 것이 정상입니다.

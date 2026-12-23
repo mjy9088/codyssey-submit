@@ -1,5 +1,7 @@
 # Chat Recall
 
+[GitHub 저장소](https://github.com/my-trash-bin/261220-team-project) · [아키텍처와 API](docs/architecture.md) · [DB 점검](docs/db.md)
+
 - **문제 정의** — ChatGPT에서 예전 질문이나 답변을 다시 찾기 어렵다. 대화 제목을 기억하지 못할 때는 본문의 단서로 찾을 수 있어야 한다.
 - **타겟 사용자** — AI 챗봇에 자주 질문하고 이전 답변을 다시 참고하는 사람.
 - **핵심 시나리오** — 로그인하고 AI에게 텍스트로 질문한다. 나중에 질문이나 답변에 포함된 단어로 검색해 저장된 대화를 다시 연다.
@@ -25,7 +27,7 @@ just start
 
 `target`은 `all`(기본값), `web`, `ai`, `db` 중 하나다. 대상이 이미 실행 중이면 `start`는 실패한다. 예를 들어 `just restart ai`는 AI 서버만 재시작한다. `just` 없이 개발 명령을 실행하려면 `uv run scripts/local.py start ai`처럼 같은 인자를 전달한다.
 
-[웹 화면](http://127.0.0.1:8000)에서 새 계정을 만들고 질문을 보낸다. 기본 설정에서는 모의 응답이 온다. 연결된 채팅 시스템이 스트리밍을 지원하면 답변이 도착하는 대로 표시되고, 일괄 응답만 지원하면 완성된 답변이 한 번에 표시된다. **새 대화**로 별도 채팅 세션을 만들고, 질문이나 답변에 포함된 단어를 검색하고 검색창 아래 결과에서 이전 대화를 다시 열 수 있다. [API 문서](http://127.0.0.1:8000/docs)에서도 요청을 실행할 수 있다.
+[웹 화면](http://127.0.0.1:8000)에서 계정을 만들고 질문을 보낸다. 기본 설정에서는 모의 답변이 표시된다. **새 질문**을 누르면 새 대화가 시작된다. 질문이나 답변의 일부를 검색하고 검색창 아래에서 이전 대화를 다시 열 수 있다. [API 문서](http://127.0.0.1:8000/docs)에서도 요청을 실행할 수 있다.
 
 웹과 AI 서버는 백그라운드에서 실행된다. 로그는 각각 `.local/run/server.log`와 `.local/run/ai/server.log`에 남고 가상환경은 `.local/venv`에 생성된다. 계정과 대화는 PostgreSQL의 Docker 볼륨에 저장되며 웹 서버를 재시작하면 다시 로그인한다.
 
@@ -37,7 +39,15 @@ Docker Compose가 DB, 웹, AI 서버와 Cloudflare 터널을 실행한다. 호�
 
 ### 준비
 
-루트의 [.env.example](.env.example)을 `.env`로 복사하고 발급받은 `AI_API_KEY`만 채운다. 이 예시는 Codyssey COPA 주소와 모델을 설정한다. Compose는 웹과 AI 서버 사이에서 쓰는 인증 키를 자동으로 생성한다. 로컬 웹 서버가 실행 중이면 `just stop web`으로 8000번 포트를 비운다.
+루트의 [.env.example](.env.example)을 `.env`로 복사하고 발급받은 `AI_API_KEY`를 입력한다. Compose는 웹과 AI 서버 사이에서 쓰는 인증 키를 자동으로 생성한다. 로컬 웹 서버가 실행 중이면 `just stop web`으로 8000번 포트를 비운다.
+
+| 환경 변수 | 용도 |
+| --- | --- |
+| `AI_API_KEY` | AI API 인증 키 |
+| `AI_API_URL`, `AI_MODEL` | AI API 호출 주소와 모델 이름 |
+| `AI_TIMEOUT`, `AI_CONTEXT_LIMIT` | AI 응답 제한 시간(초)과 문맥에 넣을 최근 문답 수 |
+| `CHAT_PROVIDER_URL`, `CHAT_PROVIDER_API_KEY` | 개발·외부 배포에서 사용할 AI 서버 주소와 내부 인증 키 |
+| `DATABASE_URL`, `COOKIE_SECURE` | 개발·외부 배포에서 사용할 DB 연결 주소와 세션 쿠키의 HTTPS 설정 |
 
 ### 실행
 
