@@ -25,13 +25,13 @@ just start
 | `just status` | 웹과 AI 서버의 상태 확인 |
 | `just test` | PostgreSQL 통합 테스트와 AI 연동 테스트 실행 |
 
-`target`은 `all`(기본값), `web`, `ai`, `db` 중 하나다. 대상이 이미 실행 중이면 `start`는 실패한다. 예를 들어 `just restart ai`는 AI 서버만 재시작한다. `just` 없이 개발 명령을 실행하려면 `uv run scripts/local.py start ai`처럼 같은 인자를 전달한다.
+`target`은 `all`(기본값), `web`, `ai`, `db` 중 하나다. 대상이 이미 실행 중이면 `start`는 실패한다. `just start db`, `just restart db`, `just stop db`는 Compose의 PostgreSQL만 제어한다. `just` 없이 실행하려면 `uv run scripts/local.py start db`처럼 같은 인자를 전달한다.
 
 [웹 화면](http://127.0.0.1:8000)에서 계정을 만들고 질문을 보낸다. 기본 설정에서는 모의 답변이 표시된다. **새 질문**을 누르면 새 대화가 시작된다. 질문이나 답변의 일부를 검색하고 검색창 아래에서 이전 대화를 다시 열 수 있다. [API 문서](http://127.0.0.1:8000/docs)에서도 요청을 실행할 수 있다.
 
 웹과 AI 서버는 백그라운드에서 실행된다. 로그는 각각 `.local/run/server.log`와 `.local/run/ai/server.log`에 남고 가상환경은 `.local/venv`에 생성된다. 계정과 대화는 PostgreSQL의 Docker 볼륨에 저장되며 웹 서버를 재시작하면 다시 로그인한다.
 
-기본 실행에는 `.env`가 필요 없다. 개발 환경에서 로컬 AI 서버(`127.0.0.1:8001`)를 쓰려면 `AI_API_KEY`, `AI_API_URL`, `AI_MODEL`, `CHAT_PROVIDER_API_KEY`를 설정한다. `CHAT_PROVIDER_URL`을 지정하면 해당 채팅 서버에 연결한다. `DATABASE_URL`을 지정하면 `all`은 해당 DB를 사용하며 `db` 대상은 로컬 PostgreSQL을 관리한다. 테스트는 로컬 PostgreSQL의 임시 스키마와 모의 채팅 서비스를 사용한다. 설정 예시와 연동 방법은 [환경 변수 예시](.env.example)와 [기술 문서](docs/architecture.md)에 있다.
+기본 실행에는 `.env`가 필요 없다. 개발 환경에서 로컬 AI 서버(`127.0.0.1:8001`)를 쓰려면 `AI_API_KEY`, `AI_API_URL`, `AI_MODEL`, `CHAT_PROVIDER_API_KEY`를 설정한다. `CHAT_PROVIDER_URL`을 지정하면 해당 채팅 서버에 연결한다. `all`은 기본 DB나 로컬 55432번 PostgreSQL을 쓰는 경우 DB도 함께 관리한다. 외부 `DATABASE_URL`을 쓰는 경우 `all`은 웹과 AI 서버를 관리하며, `db`는 언제나 로컬 PostgreSQL을 대상으로 한다. 테스트는 로컬 PostgreSQL의 임시 스키마와 모의 채팅 서비스를 사용한다. 설정 예시와 연동 방법은 [환경 변수 예시](.env.example)와 [기술 문서](docs/architecture.md)에 있다.
 
 ## 시연 실행
 

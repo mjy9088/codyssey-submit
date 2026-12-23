@@ -8,10 +8,25 @@ import argparse
 import os
 import subprocess
 import sys
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
 AI_SETTINGS = ("AI_API_KEY", "AI_API_URL", "AI_MODEL", "CHAT_PROVIDER_API_KEY")
+
+
+def uses_local_db(database_url):
+    if not database_url:
+        return True
+    try:
+        url = urlsplit(database_url)
+        return (
+            url.scheme in {"postgres", "postgresql"}
+            and url.hostname in {"localhost", "127.0.0.1"}
+            and url.port == 55432
+        )
+    except ValueError:
+        return False
 
 
 def main():
@@ -50,7 +65,7 @@ def main():
                            env=env, check=True)
         else:
             services = [name for name in server.SERVICES if target in {"all", name}]
-            database = target == "db" or (target == "all" and not os.getenv("DATABASE_URL"))
+            database = target == "db" or (target == "all" and uses_local_db(env.get("DATABASE_URL")))
             if action in {"start", "restart"}:
                 for name in services:
                     server.Service(name).check_startable(restarting=action == "restart")
