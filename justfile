@@ -26,3 +26,10 @@ db-stop:
 
 test:
     @uv run scripts/local.py test
+
+# Start the demo with real AI and a public URL
+demo:
+    @uv run scripts/demo.py
+
+demo-stop:
+    @uv run scripts/demo.py stop

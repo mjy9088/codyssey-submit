@@ -7,3 +7,5 @@ app/**/__pycache__/
 chat_provider/**/__pycache__/
 !pyproject.toml
 !uv.lock
+!images/
+!images/**
