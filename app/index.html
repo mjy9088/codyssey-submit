@@ -208,7 +208,7 @@
 
         </section>
 
-        <pre id="log" aria-label="대화 내용" hidden></pre>
+        <section id="log" class="chat-log" aria-label="대화 내용" hidden></section>
 
         <p id="question-status" role="status"></p>
 
@@ -318,7 +318,6 @@ async function api(path, data) {
 
 // 채팅 응답 스트림
 async function showStream(path, text) {
-
   const response = await request(path, {text})
 
   if (!response.body) {
@@ -332,19 +331,23 @@ async function showStream(path, text) {
   const log = el('log')
   const previous = log.textContent
 
-  const answer = document.createTextNode('')
+  const turn = document.createElement('div')
+  turn.className = 'chat-turn'
+
+  const question = document.createElement('div')
+  question.className = 'user-question'
+  question.textContent = text
+
+  const answer = document.createElement('div')
+  answer.className = 'assistant-answer'
+
+  turn.append(question, answer)
+  log.append(turn)
+
   let buffer = ''
 
-  log.append(
-    previous ? '\n\n' : '',
-    '나  ' + text + '\n봇  ',
-    answer
-  )
-
   try {
-
     while (true) {
-
       const {value, done} = await reader.read()
 
       if (done) {
@@ -355,14 +358,13 @@ async function showStream(path, text) {
       buffer = lines.pop()
 
       for (const line of lines) {
-
         if (!line) continue
 
         const event = JSON.parse(line)
 
         if (event.type === 'delta') {
           el('question-status').textContent = ''
-          answer.appendData(event.text)
+          answer.textContent += event.text
         }
 
         if (event.type === 'done') {
@@ -374,16 +376,11 @@ async function showStream(path, text) {
         }
       }
     }
-
   } catch (error) {
-
-    log.textContent = previous
+    turn.remove()
     throw error
-
   } finally {
-
     await reader.cancel().catch(() => {})
-
   }
 }
 
@@ -416,20 +413,37 @@ function run(fn, statusId = 'status') {
   }
 }
 
+
 // 기존 채팅 열기
 async function openChat(id) {
-
   const chat = await api('chats/' + id)
 
   current = id
   showChatView()
   el('question-status').textContent = ''
 
-  el('log').textContent = chat.turns
-    .map(t => '나  ' + t.question + '\n봇  ' + t.answer)
-    .join('\n\n')
-  el('log').scrollIntoView({block: 'start'})
+  const log = el('log')
+  log.replaceChildren()
+
+  chat.turns.forEach(t => {
+    const turn = document.createElement('div')
+    turn.className = 'chat-turn'
+
+    const question = document.createElement('div')
+    question.className = 'user-question'
+    question.textContent = t.question
+
+    const answer = document.createElement('div')
+    answer.className = 'assistant-answer'
+    answer.textContent = t.answer
+
+    turn.append(question, answer)
+    log.append(turn)
+  })
+
+  log.scrollIntoView({block: 'start'})
 }
+
 
 // 대화 목록
 function renderChats(container, chats) {
