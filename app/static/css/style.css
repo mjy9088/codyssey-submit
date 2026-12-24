@@ -105,6 +105,21 @@ pre {
   gap: 13px;
 }
 
+.username-status {
+  min-height: 15px;
+  margin: -8px 2px -8px 13px;
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.username-status.is-error {
+  color: #6b7280;
+}
+
+.username-status.is-success {
+  color: #087e73;
+}
+
 .auth-form input:not([type="checkbox"]) {
   width: 100%;
   height: 46px;

@@ -33,6 +33,7 @@
         maxlength="32"
         required
       >
+      <p id="username-status" class="username-status" role="status" aria-live="polite"></p>
 
       <input
         type="password"
@@ -350,6 +351,9 @@ async function request(path, data) {
   if (!r.ok) {
 
     const body = await r.json()
+    if (path === 'register' && r.status === 409) {
+      throw Error('이미 사용 중인 아이디입니다.')
+    }
 
     throw Error(
       typeof body.detail === 'string'
@@ -503,6 +507,45 @@ async function openChat(id) {
 
 // 대화 목록
 
+function appendHighlightedText(container, text, keyword) {
+  const normalizedText = text.toLowerCase()
+  const normalizedKeyword = keyword.trim().toLowerCase()
+
+  if (!normalizedKeyword) {
+    container.append(document.createTextNode(text))
+    return
+  }
+
+  let position = 0
+  let index
+
+  while ((index = normalizedText.indexOf(normalizedKeyword, position)) !== -1) {
+    container.append(document.createTextNode(text.slice(position, index)))
+
+    const mark = document.createElement('mark')
+    mark.textContent = text.slice(index, index + normalizedKeyword.length)
+    container.append(mark)
+    position = index + normalizedKeyword.length
+  }
+
+  container.append(document.createTextNode(text.slice(position)))
+}
+
+function matchingPreview(turns, keyword) {
+  const normalizedKeyword = keyword.trim().toLowerCase()
+  const matchingTurn = turns.find(turn =>
+    `${turn.question}\n${turn.answer}`.toLowerCase().includes(normalizedKeyword)
+  )
+  if (!matchingTurn) return (turns[0]?.answer || '').split('\n')[0]
+
+  const answer = matchingTurn.answer || ''
+  const text = answer.toLowerCase().includes(normalizedKeyword)
+    ? answer
+    : matchingTurn.question || ''
+  const lines = text.split('\n')
+  return lines.find(line => line.toLowerCase().includes(normalizedKeyword)) || lines[0] || ''
+}
+
 function renderChats(container, chats, keyword = '') {
   container.replaceChildren(...chats.map(chat => {
     const card = document.createElement('button')
@@ -513,26 +556,7 @@ function renderChats(container, chats, keyword = '') {
     title.className = 'search-result-title'
 
     const text = chat.title || '새 대화'
-    const lowerText = text.toLowerCase()
-    const lowerKeyword = keyword.toLowerCase()
-
-    let position = 0
-
-    if (lowerKeyword) {
-      let index
-
-      while ((index = lowerText.indexOf(lowerKeyword, position)) !== -1) {
-        title.append(document.createTextNode(text.slice(position, index)))
-
-        const mark = document.createElement('mark')
-        mark.textContent = text.slice(index, index + keyword.length)
-        title.append(mark)
-
-        position = index + keyword.length
-      }
-    }
-
-    title.append(document.createTextNode(text.slice(position)))
+    appendHighlightedText(title, text, keyword)
     card.append(title)
 
     card.onclick = run(() => openChat(chat.id))
@@ -557,7 +581,8 @@ async function renderSearchResults(container, chats, keyword) {
 
   for (const chat of chats) {
     const detail = await api('chats/' + chat.id)
-    const firstTurn = detail.turns?.[0]
+    const turns = detail.turns || []
+    const firstTurn = turns[0]
 
     const card = document.createElement('button')
     card.type = 'button'
@@ -567,23 +592,11 @@ async function renderSearchResults(container, chats, keyword) {
     title.className = 'search-result-title'
 
     const text = chat.title || '새 대화'
-    const index = text.toLowerCase().indexOf(keyword.toLowerCase())
-
-    if (index >= 0) {
-      title.append(document.createTextNode(text.slice(0, index)))
-
-      const mark = document.createElement('mark')
-      mark.textContent = text.slice(index, index + keyword.length)
-      title.append(mark)
-
-      title.append(document.createTextNode(text.slice(index + keyword.length)))
-    } else {
-      title.textContent = text
-    }
+    appendHighlightedText(title, text, keyword)
 
     const preview = document.createElement('p')
     preview.className = 'search-result-preview'
-    preview.textContent = (firstTurn?.answer || '').split('\n')[0]
+    appendHighlightedText(preview, matchingPreview(turns, keyword), keyword)
 
     const date = document.createElement('span')
     date.className = 'search-result-date'
@@ -627,6 +640,45 @@ async function search(event) {
 }
 
 // 회원가입
+const signupUsername = el('account').elements.username
+const usernameStatus = el('username-status')
+let usernameCheckTimer
+let usernameCheckSequence = 0
+
+async function checkSignupUsername(username, sequence) {
+  try {
+    const result = await api('username-availability?' + new URLSearchParams({username}))
+    if (sequence !== usernameCheckSequence || signupUsername.value.trim() !== username) return
+
+    usernameStatus.textContent = result.available
+      ? '사용 가능한 아이디입니다.'
+      : '이미 사용 중인 아이디입니다.'
+    usernameStatus.classList.toggle('is-error', !result.available)
+    usernameStatus.classList.toggle('is-success', result.available)
+  } catch {
+    if (sequence !== usernameCheckSequence) return
+    usernameStatus.textContent = '아이디를 확인할 수 없습니다.'
+    usernameStatus.classList.add('is-error')
+  }
+}
+
+function scheduleUsernameCheck(immediate = false) {
+  clearTimeout(usernameCheckTimer)
+  const username = signupUsername.value.trim()
+  const sequence = ++usernameCheckSequence
+  usernameStatus.textContent = ''
+  usernameStatus.classList.remove('is-error', 'is-success')
+
+  if (!/^[a-zA-Z0-9_]{3,32}$/.test(username)) return
+
+  const check = () => checkSignupUsername(username, sequence)
+  if (immediate) check()
+  else usernameCheckTimer = setTimeout(check, 300)
+}
+
+signupUsername.addEventListener('input', () => scheduleUsernameCheck())
+signupUsername.addEventListener('blur', () => scheduleUsernameCheck(true))
+
 el('account').onsubmit = run(async e => {
 
   const data = Object.fromEntries(

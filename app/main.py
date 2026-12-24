@@ -2,7 +2,7 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -40,6 +40,18 @@ app.mount(
 # API 라우터 등록
 app.include_router(auth_router)
 app.include_router(chat_router)
+
+
+@app.get("/api/username-availability", include_in_schema=False)
+def username_availability(
+    username: str = Query(..., min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$")
+):
+    with connect() as db:
+        exists = db.execute(
+            "SELECT EXISTS (SELECT 1 FROM accounts WHERE username = %s)",
+            (username,),
+        ).fetchone()[0]
+    return {"available": not exists}
 
 
 @app.exception_handler(RequestValidationError)
