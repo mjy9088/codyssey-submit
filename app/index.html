@@ -280,7 +280,7 @@ function showChatView() {
   const inChat = current !== null
 
   el('home-title').hidden = inChat || searchView
-  el('ask').hidden = inChat || searchView
+  el('ask').hidden = searchView
   el('history').hidden = inChat
   el('log').hidden = !inChat
 
@@ -473,7 +473,9 @@ async function openChat(id) {
   const chat = await api('chats/' + id)
 
   current = id
+  searchView = false
   showChatView()
+
   el('question-status').textContent = ''
 
   const log = el('log')
