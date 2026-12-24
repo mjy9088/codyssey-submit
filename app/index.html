@@ -507,43 +507,59 @@ async function openChat(id) {
 
 // 대화 목록
 
-function appendHighlightedText(container, text, keyword) {
-  const normalizedText = text.toLowerCase()
-  const normalizedKeyword = keyword.trim().toLowerCase()
+function appendHighlightedText(container, text, keywords) {
+  const terms = (Array.isArray(keywords) ? keywords : [keywords])
+    .flatMap(value => String(value).trim().split(/\s+/))
+    .filter(Boolean)
 
-  if (!normalizedKeyword) {
+  if (!terms.length) {
     container.append(document.createTextNode(text))
     return
   }
 
-  let position = 0
-  let index
+  const escapedTerms = [...new Set(terms)]
+    .sort((a, b) => b.length - a.length)
+    .map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 
-  while ((index = normalizedText.indexOf(normalizedKeyword, position)) !== -1) {
+  const pattern = new RegExp(`(${escapedTerms.join('|')})`, 'giu')
+  let position = 0
+
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index
     container.append(document.createTextNode(text.slice(position, index)))
 
     const mark = document.createElement('mark')
-    mark.textContent = text.slice(index, index + normalizedKeyword.length)
+    mark.textContent = match[0]
     container.append(mark)
-    position = index + normalizedKeyword.length
+    position = index + match[0].length
   }
 
   container.append(document.createTextNode(text.slice(position)))
 }
 
-function matchingPreview(turns, keyword) {
-  const normalizedKeyword = keyword.trim().toLowerCase()
-  const matchingTurn = turns.find(turn =>
-    `${turn.question}\n${turn.answer}`.toLowerCase().includes(normalizedKeyword)
-  )
-  if (!matchingTurn) return (turns[0]?.answer || '').split('\n')[0]
+function matchingPreview(turns, keywords) {
+  const terms = (Array.isArray(keywords) ? keywords : [keywords])
+    .flatMap(value => String(value).trim().split(/\s+/))
+    .filter(Boolean)
+    .map(term => term.toLowerCase())
 
-  const answer = matchingTurn.answer || ''
-  const text = answer.toLowerCase().includes(normalizedKeyword)
-    ? answer
-    : matchingTurn.question || ''
-  const lines = text.split('\n')
-  return lines.find(line => line.toLowerCase().includes(normalizedKeyword)) || lines[0] || ''
+  const hasMatch = text =>
+    terms.some(term => text.toLowerCase().includes(term))
+
+  for (const turn of turns) {
+    const answer = turn.answer || ''
+    const question = turn.question || ''
+
+    if (hasMatch(answer)) {
+      return answer.split('\n').find(hasMatch) || answer.split('\n')[0] || ''
+    }
+
+    if (hasMatch(question)) {
+      return question.split('\n').find(hasMatch) || question.split('\n')[0] || ''
+    }
+  }
+
+  return (turns[0]?.answer || '').split('\n')[0]
 }
 
 function renderChats(container, chats, keyword = '') {
@@ -578,6 +594,7 @@ async function list() {
 // 검색 결과 카드에 첫 문장과 날짜 표시
 async function renderSearchResults(container, chats, keyword) {
   container.replaceChildren()
+  const terms = keyword.trim().split(/\s+/).filter(Boolean)
 
   for (const chat of chats) {
     const detail = await api('chats/' + chat.id)
@@ -592,11 +609,11 @@ async function renderSearchResults(container, chats, keyword) {
     title.className = 'search-result-title'
 
     const text = chat.title || '새 대화'
-    appendHighlightedText(title, text, keyword)
+    appendHighlightedText(title, text, terms)
 
     const preview = document.createElement('p')
     preview.className = 'search-result-preview'
-    appendHighlightedText(preview, matchingPreview(turns, keyword), keyword)
+    appendHighlightedText(preview, matchingPreview(turns, terms), terms)
 
     const date = document.createElement('span')
     date.className = 'search-result-date'
