@@ -156,7 +156,6 @@
 
         <div class="sidebar-bottom">
           <span class="user-info">
-            <span class="user-symbol">♙</span>
             <strong id="name"></strong>
           </span>
           <button type="button" id="logout" class="logout-btn">
@@ -180,43 +179,92 @@
             maxlength="4000"
           ></textarea>
           <button type="submit" class="question-btn">질문하기</button>
-        </form>
+        </form>        
 
-        <!-- 이전 대화 검색 -->
-        <section id="history" class="history-area" aria-label="이전 대화 검색">
-          <h2 class="history-title">
-            <img src="/images/01-2refind-logo.svg" alt="Refind">
-            에서 전에 물어본 내용을 다시 찾아요
-          </h2>
+      <!-- 이전 대화 검색 -->
+      <section id="history" class="history-area" aria-label="이전 대화 검색">
 
-          <form id="search" class="search-form">
+        <h2 class="history-title">
+          <img src="/images/01-2refind-logo.svg" alt="Refind">
+          에서 전에 물어본 내용을 다시 찾아요
+        </h2>
 
+        <form id="search" class="search-form">
+
+          <!-- 검색어 입력창 -->
+          <div class="search-keyword">
             <input
               name="q"
               aria-label="대화 검색어"
               maxlength="100"
               placeholder="지난 질문과 답변 검색"
             >
+            <button type="submit">검색</button>
+          </div>
 
-            <button type="submit">
-              검색
-            </button>
+          <!-- 검색 조건 한 줄 -->
+          <div class="search-filter-row">
 
-          </form>
-          <p id="search-status" role="status"></p>
-          <div id="search-results"></div>
+            <div class="search-options">
 
-        </section>
+              <div class="search-option">
+                <label for="search-scope">검색 범위</label>
+                <select id="search-scope" name="scope">
+                  <option value="all">전체</option>
+                  <option value="question">질문</option>
+                  <option value="answer">답변</option>
+                </select>
+              </div>
 
-        <section id="log" class="chat-log" aria-label="대화 내용" hidden></section>
+              <div class="search-option">
+                <label for="search-mode">검색 조건</label>
+                <select id="search-mode" name="mode">
+                  <option value="and">AND · 모두 포함</option>
+                  <option value="or">OR · 하나라도 포함</option>
+                </select>
+              </div>
 
-        <p id="question-status" role="status"></p>
+            </div>
 
-    </main>
+            <div class="search-period">
+              <label for="start-date">기간</label>
 
-  </section>
+              <div class="date-range">
+                <input
+                  type="date"
+                  id="start-date"
+                  name="start_date"
+                  aria-label="검색 시작일"
+                >
 
-  <p role="status" id="status"></p>
+                <span>~</span>
+
+                <input
+                  type="date"
+                  id="end-date"
+                  name="end_date"
+                  aria-label="검색 종료일"
+                >
+              </div>
+            </div>
+
+          </div>
+
+        </form>
+
+        <p id="search-status" role="status"></p>
+        <div id="search-results"></div>
+
+      </section>
+
+      <!-- 대화 내용 -->
+      <pre id="log" aria-label="대화 내용" hidden></pre>
+
+      <!-- 질문 상태 메시지 -->
+      <p id="question-status" role="status"></p>
+
+      <p role="status" id="status"></p>
+
 
 </main>
 
@@ -226,12 +274,18 @@ const el = id => document.getElementById(id)
 
 let current = null
 
+let searchView = false
+
 function showChatView() {
   const inChat = current !== null
-  el('home-title').hidden = inChat
+
+  el('home-title').hidden = inChat || searchView
+  el('ask').hidden = inChat || searchView
   el('history').hidden = inChat
   el('log').hidden = !inChat
+
   el('workspace').classList.toggle('chat-view', inChat)
+  el('workspace').classList.toggle('search-view', searchView)
 }
 
 // 회원가입 / 로그인 화면 전환
@@ -446,21 +500,110 @@ async function openChat(id) {
 
 
 // 대화 목록
-function renderChats(container, chats) {
+
+function renderChats(container, chats, keyword = '') {
   container.replaceChildren(...chats.map(chat => {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.textContent = chat.title
-    button.onclick = run(() => openChat(chat.id))
-    return button
+    const card = document.createElement('button')
+    card.type = 'button'
+    card.className = 'search-result-card'
+
+    const title = document.createElement('strong')
+    title.className = 'search-result-title'
+
+    const text = chat.title || '새 대화'
+    const lowerText = text.toLowerCase()
+    const lowerKeyword = keyword.toLowerCase()
+
+    let position = 0
+
+    if (lowerKeyword) {
+      let index
+
+      while ((index = lowerText.indexOf(lowerKeyword, position)) !== -1) {
+        title.append(document.createTextNode(text.slice(position, index)))
+
+        const mark = document.createElement('mark')
+        mark.textContent = text.slice(index, index + keyword.length)
+        title.append(mark)
+
+        position = index + keyword.length
+      }
+    }
+
+    title.append(document.createTextNode(text.slice(position)))
+    card.append(title)
+
+    card.onclick = run(() => openChat(chat.id))
+
+    return card
   }))
 }
+
 
 async function list() {
   const chats = await api('chats')
   renderChats(el('list'), chats)
+
   if (!chats.length) {
     el('list').textContent = '표시할 대화가 없습니다.'
+  }
+}
+
+// 검색 결과 카드에 첫 문장과 날짜 표시
+async function renderSearchResults(container, chats, keyword) {
+  container.replaceChildren()
+
+  for (const chat of chats) {
+    const detail = await api('chats/' + chat.id)
+    const firstTurn = detail.turns?.[0]
+
+    const card = document.createElement('button')
+    card.type = 'button'
+    card.className = 'search-result-card'
+
+    const title = document.createElement('strong')
+    title.className = 'search-result-title'
+
+    const text = chat.title || '새 대화'
+    const index = text.toLowerCase().indexOf(keyword.toLowerCase())
+
+    if (index >= 0) {
+      title.append(document.createTextNode(text.slice(0, index)))
+
+      const mark = document.createElement('mark')
+      mark.textContent = text.slice(index, index + keyword.length)
+      title.append(mark)
+
+      title.append(document.createTextNode(text.slice(index + keyword.length)))
+    } else {
+      title.textContent = text
+    }
+
+    const preview = document.createElement('p')
+    preview.className = 'search-result-preview'
+    preview.textContent = (firstTurn?.answer || '').split('\n')[0]
+
+    const date = document.createElement('span')
+    date.className = 'search-result-date'
+
+    const createdAt = firstTurn?.created_at
+
+    if (createdAt) {
+      const dateValue = new Date(createdAt)
+
+      if (!Number.isNaN(dateValue.getTime())) {
+        date.textContent = dateValue.toLocaleDateString('ko-KR')
+      } else {
+        date.textContent = '날짜 확인 필요'
+      }
+    } else {
+      date.textContent = '날짜 데이터 없음'
+    }
+
+    card.append(title, preview, date)
+    card.onclick = run(() => openChat(chat.id))
+
+    container.append(card)
   }
 }
 
@@ -475,7 +618,7 @@ async function search(event) {
   try {
     const chats = await api('chats?' + new URLSearchParams({q: keyword}))
     status.textContent = chats.length ? `검색 결과 ${chats.length}건` : '일치하는 대화가 없습니다.'
-    renderChats(results, chats)
+    await renderSearchResults(results, chats, keyword)
   } catch (error) {
     status.textContent = error.message
   }
@@ -564,12 +707,22 @@ el('logout').onclick = run(async () => {
 })
 
 // 검색
-el('search').onsubmit = run(search)
+el('search').onsubmit = run(async event => {
+  searchView = true
+  showChatView()
+  await search(event)
+})
 
 // 홈
 el('home').onclick = run(() => {
   current = null
+  searchView = false
   showChatView()
+
+  // 검색어와 검색 결과 초기화
+  el('search').reset()
+  el('search-results').replaceChildren()
+  el('search-status').textContent = ''
 
   el('log').textContent = ''
   el('question-status').textContent = ''

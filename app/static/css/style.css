@@ -565,17 +565,39 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   overflow-wrap: anywhere;
 }
 
-/* 이전 대화 검색 */
+
+
+/* =========================================
+   이전 대화 검색
+   ========================================= */
+
 .history-area {
   width: 100%;
   max-width: 800px;
   margin-top: 120px;
 }
 
-.search-form {
+/* 검색 폼 */
+#desk .search-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  padding: 0;
+  margin-top: 12px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* 검색창: 질문 입력창과 동일한 폭 */
+#desk .search-keyword {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
+  max-width: 800px;
   padding: 12px;
   border: 0;
   border-radius: 20px;
@@ -585,35 +607,140 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
     -4px -4px 12px rgba(255, 255, 255, .8);
 }
 
-.search-form input {
+#desk .search-keyword input[name="q"] {
   flex: 1;
   min-width: 0;
   height: 38px;
   padding: 0 15px;
   border: 0;
-  outline: none;
-  border-radius: 10px;
-  background: transparent;
+  border-radius: 8px;
+  outline: none !important;
+  background: #f8f8f8 !important;
+  background-color: #f8f8f8 !important;
   color: #26364c;
-  box-shadow: none;
+  box-shadow: none !important;
+  -webkit-box-shadow: 0 0 0 1000px #f8f8f8 inset !important;
 }
 
-#desk .search-form input {
-  border: 0 !important;
+#desk .search-keyword input[name="q"]:focus {
+  background: #f8f8f8 !important;
+  background-color: #f8f8f8 !important;
   outline: none !important;
   box-shadow: none !important;
-  background: transparent !important;
 }
 
-.search-form button {
+#desk .search-keyword input[name="q"]:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #f8f8f8 inset !important;
+  -webkit-text-fill-color: #26364c !important;
+}
+
+#desk .search-keyword button {
   min-width: 70px;
   min-height: 38px;
-  background: #e5a000 !important;
-  color: #000000 !important;
-  border: 0 !important;
+  margin: 3px;
+  border: 0;
   border-radius: 12px;
+  background: #e5a000;
+  color: #000;
   font-weight: 700;
 }
+
+/* 검색 조건 전체: 독립된 중앙 정렬 */
+#desk .search-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+}
+
+/* 검색 범위와 검색 조건 */
+#desk .search-options {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#desk .search-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#desk .search-option label,
+#desk .search-period > label {
+  color: #526078;
+  font-size: 15px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* 검색 범위 - 전체 선택 상자 */
+#desk .search-options .search-option:first-child select {
+  width: 100px;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid #e1e4e8;
+  border-radius: 10px;
+  background: #fff;
+  color: #26364c;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+/* 검색 조건 - AND 선택 상자 */
+#desk .search-options .search-option:nth-child(2) select {
+  width: 170px;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid #e1e4e8;
+  border-radius: 10px;
+  background: #fff;
+  color: #26364c;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+/* 기간 */
+#desk .search-period {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#desk .date-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#desk .date-range input {
+  width: 130px;
+  height: 40px;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid #e1e4e8;
+  border-radius: 10px;
+  background: #fff;
+  color: #26364c;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+#desk .date-range span {
+  color: #777;
+  font-size: 15px;
+}
+
+/* 모바일 */
+@media (max-width: 900px) {
+  #desk .search-filter-row {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+
 
 /* =========================================
    반응형 화면
@@ -875,4 +1002,155 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
 .workspace.chat-view .assistant-answer {
   width: 100%;
   text-align: left;
+}
+
+/* 검색 화면 상단 배치 */
+.workspace.search-view {
+  justify-content: flex-start;
+  padding-top: 55px;
+}
+
+.workspace.search-view .history-area {
+  margin-top: 20px;
+  max-width: 1510px;
+  width: 100%;
+}
+
+.workspace.search-view .history-title {
+  margin-bottom: 30px;
+}
+
+/* 검색창 입력 영역 */
+.workspace.search-view .search-keyword input {
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+.workspace.search-view .search-keyword input:focus {
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+/* 검색 결과 영역 */
+.workspace.search-view #search-status {
+  width: 100%;
+  max-width: 800px;
+  margin: 20px auto 12px;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+/* 검색 결과 카드 목록 */
+.workspace.search-view #search-results {
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+/* 흰색 검색 결과 카드 */
+.workspace.search-view .search-result-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 90px;
+  padding: 20px 24px;
+  box-sizing: border-box;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #263247;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.workspace.search-view .search-result-card:hover {
+  border-color: #d5d9e0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.workspace.search-view .search-result-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.workspace.search-view .search-result-card mark {
+  background: #fff1a8;
+  color: inherit;
+  border-radius: 3px;
+}
+
+/* 검색어 입력창 배경 제거 */
+#desk .search-keyword input {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* 검색 결과 영역 */
+#desk #search-status {
+  width: 100%;
+  max-width: 800px;
+  margin: 20px auto 12px;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+/* 검색 결과 카드 목록 */
+#desk #search-results {
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 검색 결과 개별 흰색 카드 */
+#desk #search-results button.search-result-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  width: 100% !important;
+  min-height: 100px;
+  padding: 22px 24px !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 14px !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06) !important;
+  text-align: left !important;
+  cursor: pointer;
+}
+
+#desk #search-results button.search-result-card:hover {
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.1) !important;
+}
+
+#desk #search-results .search-result-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #263247;
+}
+
+/* 메인 화면에서는 검색 결과 숨기기 */
+.workspace:not(.search-view) #search-status,
+.workspace:not(.search-view) #search-results {
+  display: none !important;
+}
+
+#desk #search-results .search-result-date {
+  align-self: flex-end;
+  margin-top: auto;
+  color: #9299a3;
+  font-size: 12px;
+  font-weight: 400;
 }
