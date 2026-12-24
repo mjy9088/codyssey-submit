@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="ko">
 <head>
@@ -264,8 +263,12 @@
       <!-- 질문 상태 메시지 -->
       <p id="question-status" role="status"></p>
 
-      <p role="status" id="status"></p>
+      </main>
 
+    </section>
+
+  <!-- 공통 상태 메시지: 로그인 전에도 보이도록 #desk 밖에 둔다 -->
+  <p role="status" id="status"></p>
 
 </main>
 
@@ -351,15 +354,13 @@ async function request(path, data) {
   if (!r.ok) {
 
     const body = await r.json()
-    if (path === 'register' && r.status === 409) {
-      throw Error('이미 사용 중인 아이디입니다.')
-    }
-
-    throw Error(
+    const error = Error(
       typeof body.detail === 'string'
         ? body.detail
         : '입력 형식과 길이를 확인하세요.'
     )
+    error.status = r.status
+    throw error
   }
 
   return r
@@ -372,6 +373,12 @@ async function api(path, data) {
   if (r.status !== 204) {
     return r.json()
   }
+}
+
+// 대화 영역을 맨 아래로 스크롤
+function scrollToLatest() {
+  const log = el('log')
+  log.scrollTop = log.scrollHeight
 }
 
 // 채팅 응답 스트림
@@ -387,7 +394,6 @@ async function showStream(path, text) {
     .getReader()
 
   const log = el('log')
-  const previous = log.textContent
 
   const turn = document.createElement('div')
   turn.className = 'chat-turn'
@@ -401,6 +407,7 @@ async function showStream(path, text) {
 
   turn.append(question, answer)
   log.append(turn)
+  scrollToLatest()
 
   let buffer = ''
 
@@ -422,7 +429,11 @@ async function showStream(path, text) {
 
         if (event.type === 'delta') {
           el('question-status').textContent = ''
+
+          // 맨 아래를 보고 있을 때만 새 답변을 따라 스크롤
+          const following = log.scrollHeight - log.scrollTop - log.clientHeight < 40
           answer.textContent += event.text
+          if (following) scrollToLatest()
         }
 
         if (event.type === 'done') {
@@ -501,7 +512,8 @@ async function openChat(id) {
     log.append(turn)
   })
 
-  log.scrollIntoView({block: 'start'})
+  el('workspace').scrollIntoView({block: 'end'})
+  scrollToLatest()
 }
 
 
@@ -674,20 +686,24 @@ const usernameStatus = el('username-status')
 let usernameCheckTimer
 let usernameCheckSequence = 0
 
+function showUsernameStatus(message, available) {
+  usernameStatus.textContent = message
+  usernameStatus.classList.toggle('is-error', !available)
+  usernameStatus.classList.toggle('is-success', available)
+}
+
 async function checkSignupUsername(username, sequence) {
   try {
     const result = await api('username-availability?' + new URLSearchParams({username}))
     if (sequence !== usernameCheckSequence || signupUsername.value.trim() !== username) return
 
-    usernameStatus.textContent = result.available
-      ? '사용 가능한 아이디입니다.'
-      : '이미 사용 중인 아이디입니다.'
-    usernameStatus.classList.toggle('is-error', !result.available)
-    usernameStatus.classList.toggle('is-success', result.available)
+    showUsernameStatus(
+      result.available ? '사용 가능한 아이디입니다.' : '이미 사용 중인 아이디입니다.',
+      result.available
+    )
   } catch {
     if (sequence !== usernameCheckSequence) return
-    usernameStatus.textContent = '아이디를 확인할 수 없습니다.'
-    usernameStatus.classList.add('is-error')
+    showUsernameStatus('아이디를 확인할 수 없습니다.', false)
   }
 }
 
@@ -726,7 +742,17 @@ el('account').onsubmit = run(async e => {
   delete data.confirmPassword
 
   // 기존 회원가입 API 사용
-  await api('register', data)
+  try {
+    await api('register', data)
+  } catch (error) {
+    if (error.status !== 409) throw error
+
+    // 중복 아이디는 아이디 입력창 바로 아래에 표시
+    clearTimeout(usernameCheckTimer)
+    usernameCheckSequence++
+    showUsernameStatus('이미 사용 중인 아이디입니다.', false)
+    return
+  }
 
   // 가입 후 자동 로그인
   showUser(
@@ -734,6 +760,7 @@ el('account').onsubmit = run(async e => {
   )
 
   e.target.reset()
+  scheduleUsernameCheck()
 
   await list()
 
@@ -835,7 +862,6 @@ el('ask').onsubmit = run(async e => {
   )
 
   e.target.reset()
-  e.target.scrollIntoView({block: 'end'})
   await list()
 
 }, 'question-status')
@@ -859,4 +885,3 @@ try {
 
 </body>
 </html>
-

@@ -113,7 +113,7 @@ pre {
 }
 
 .username-status.is-error {
-  color: #6b7280;
+  color: #b42318;
 }
 
 .username-status.is-success {
@@ -215,6 +215,11 @@ pre {
   color: #b42318;
   font-size: 12px;
   text-align: center;
+}
+
+/* 로그인 후에는 질문창을 가리지 않도록 화면 맨 아래 여백에 표시 */
+body:has(#desk:not([hidden])) #status {
+  bottom: 12px;
 }
 
 /* 로그인 입력 아이콘 */
@@ -504,10 +509,6 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   gap: 12px;
   padding: 190px 6% 48px;
   overflow-y: auto;
-}
-
-.workspace.chat-view {
-  padding-top: 32px;
 }
 
 .workspace > h1 {
@@ -885,93 +886,93 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
    답변 화면 전용 디자인
    ========================================= */
 
-/* 답변 화면 작업 영역 */
+/* 대화 영역(#log)만 스크롤되고 질문창(#ask)은 그 아래에 자리한다 */
 .workspace.chat-view {
-  align-items: stretch;
-  padding: 32px 6% 190px;
-  gap: 24px;
+  gap: 16px;
+  padding: 0 24px 24px;
+  overflow: hidden;
 }
 
-/* 질문과 답변 전체 */
 .workspace.chat-view #log {
-  width: 100%;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  order: 1;
+  gap: 20px;
+  min-height: 0;
   max-width: none;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
   white-space: normal;
+}
+
+.workspace.chat-view #question-status {
+  order: 2;
+  margin: 0;
+}
+
+.workspace.chat-view #ask {
+  order: 3;
+  margin: 0;
+}
+
+.workspace.chat-view #ask textarea {
+  max-height: 30dvh;
 }
 
 /* 질문과 답변 한 묶음 */
 .chat-turn {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   gap: 20px;
   width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
 }
 
-/* 사용자 질문 말풍선 */
-.user-question {
-  align-self: flex-end;
+/* 질문과 답변 말풍선: 같은 디자인, 위치만 다름 */
+.user-question,
+.assistant-answer {
   width: fit-content;
-  max-width: 70%;
-  padding: 16px 26px;
-  border-radius: 28px;
-  background: #68727e;
-  color: #ffffff;
-  font-size: 18px;
-  line-height: 1.6;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-/* 사용자 질문 말풍선 */
-.workspace.chat-view .user-question {
-  align-self: flex-end;
-  width: fit-content;
-  max-width: 70%;
+  max-width: 85%;
   padding: 11px 19px;
   border-radius: 10px;
   background: #68727e;
   color: #ffffff;
   font-size: 15px;
-  line-height: 1.5;
-  text-align: center;
+  line-height: 1.7;
+  text-align: left;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-/* AI 답변 */
-.workspace.chat-view .assistant-answer {
-  align-self: flex-start;
-  width: 100%;
-  padding: 8px 0;
-  background: transparent;
-  color: #26364c;
-  font-size: 16px;
-  line-height: 1.7;
-  white-space: pre-wrap;
+/* 사용자 질문: 오른쪽 */
+.user-question {
+  align-self: flex-end;
 }
 
-/* AI 답변 - 별도 카드 없이 배경에 표시 */
+/* AI 답변: 왼쪽 */
 .assistant-answer {
   align-self: flex-start;
-  width: 100%;
-  padding: 4px 0;
-  color: #26364c;
-  line-height: 1.8;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
-/* 기존 질문 입력창을 답변 화면 아래에 고정 */
-.workspace.chat-view #ask {
-  position: fixed;
-  left: calc(50% + 151px);
-  right: auto;
-  bottom: 100px;
-  transform: translateX(-50%);
-  z-index: 10;
-  width: min(800px, calc(100vw - 455px));
-  max-width: 800px;
-  min-height: 140px;
-  margin: 0;
+/* 답변이 도착하기 전에는 빈 말풍선을 숨김 */
+.assistant-answer:empty {
+  display: none;
+}
+
+/* 모바일: 대화 화면을 한 화면 높이로 고정 */
+@media (max-width: 760px) {
+  .workspace.chat-view {
+    flex: none;
+    height: calc(100dvh - 32px);
+    padding: 0 0 16px;
+  }
+
+  .workspace.chat-view #ask {
+    min-height: 140px;
+  }
 }
 
 /* 왼쪽 최근 질문은 글씨만 클릭 가능하게 */
@@ -991,32 +992,6 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
 #desk #search-results button:hover {
   background: transparent;
   text-decoration: underline;
-}
-
-/* 답변 화면 중앙 영역 */
-.workspace.chat-view {
-  padding-left: 0;
-  padding-right: 0;
-}
-
-/* 답변 내용: 질문창과 동일한 너비 */
-.workspace.chat-view #log {
-  width: min(800px, calc(100vw - 407px));
-  max-width: 800px;
-  margin: 0 auto;
-  align-self: center;
-  white-space: normal;
-}
-
-/* 질문과 답변 묶음 */
-.workspace.chat-view .chat-turn {
-  width: 100%;
-}
-
-/* AI 답변 */
-.workspace.chat-view .assistant-answer {
-  width: 100%;
-  text-align: left;
 }
 
 /* 검색 화면 상단 배치 */
