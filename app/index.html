@@ -146,7 +146,7 @@
         </div>
 
         <button type="button" id="home" class="home-btn">
-          홈
+          + 새 질문
         </button>
 
         <div class="recent-area">
@@ -171,8 +171,23 @@
 
         <h1 id="home-title">무엇이 궁금하세요?</h1>
 
+        <form id="ask" class="question-card">
+          <textarea
+            name="text"
+            aria-label="질문"
+            placeholder="오늘은 어떤 도움을 드릴까요?"
+            required
+            maxlength="4000"
+          ></textarea>
+          <button type="submit" class="question-btn">질문하기</button>
+        </form>
+
         <!-- 이전 대화 검색 -->
         <section id="history" class="history-area" aria-label="이전 대화 검색">
+          <h2 class="history-title">
+            <img src="/images/01-2refind-logo.svg" alt="Refind">
+            에서 전에 물어본 내용을 다시 찾아요
+          </h2>
 
           <form id="search" class="search-form">
 
@@ -180,7 +195,7 @@
               name="q"
               aria-label="대화 검색어"
               maxlength="100"
-              placeholder="질문이나 답변을 검색해 주세요."
+              placeholder="지난 질문과 답변 검색"
             >
 
             <button type="submit">
@@ -194,16 +209,7 @@
         </section>
 
         <pre id="log" aria-label="대화 내용" hidden></pre>
-        <form id="ask" class="question-card">
-          <textarea
-            name="text"
-            aria-label="질문"
-            placeholder="궁금한 내용을 입력해 주세요."
-            required
-            maxlength="4000"
-          ></textarea>
-          <button type="submit" class="question-btn">질문하기</button>
-        </form>
+
         <p id="question-status" role="status"></p>
 
     </main>

@@ -485,8 +485,8 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   align-items: center;
   min-width: 0;
   min-height: 0;
-  gap: 24px;
-  padding: clamp(44px, 14vh, 145px) 6% 48px;
+  gap: 12px;
+  padding: 190px 6% 48px;
   overflow-y: auto;
 }
 
@@ -495,11 +495,10 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
 }
 
 .workspace > h1 {
-  margin: 0;
-  color: var(--text);
-  font-size: 32px;
+  font-size: 39px;
   font-weight: 700;
-  text-align: center;
+  color: #25272a;
+  margin: 0 0 8px;
 }
 
 /* 질문 입력 카드 */
@@ -509,11 +508,11 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   flex-direction: column;
   width: 100%;
   max-width: 800px;
-  min-height: 200px;
-  padding: 24px;
+  min-height: 140px;
+  padding: 16px 24px;
   border: 2px solid #fff;
   border-radius: 20px;
-  background: var(--card-bg);
+  background: #f7f8f9;
   box-shadow:
     8px 12px 20px rgba(0, 0, 0, .13),
     -6px -6px 14px rgba(255, 255, 255, .7),
@@ -523,26 +522,28 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
 .question-card textarea {
   flex: 1;
   width: 100%;
-  min-height: 105px;
+  min-height: 55px;
   padding: 8px;
   resize: vertical;
   border: 0;
   outline: none;
   background: transparent;
-  color: #26364c;
+  color: #777777;
   font: inherit;
-  font-size: 15px;
+  font-size: 17px;
+  font-weight: 300;
 }
 
 .question-btn {
-  align-self: flex-start;
+  align-self: flex-end;
   min-width: 110px;
   min-height: 42px;
   margin: 12px 0 0;
   border: 1px solid #c7d5df;
   border-radius: 10px;
-  background: #eaf4fc;
-  color: var(--teal);
+  border-color: #68727e;
+  background: #68727e;
+  color: #ffffff;
   font-weight: 700;
   cursor: pointer;
 }
@@ -567,35 +568,50 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
 .history-area {
   width: 100%;
   max-width: 800px;
+  margin-top: 120px;
 }
 
 .search-form {
   display: flex;
+  align-items: center;
   gap: 12px;
-  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 20px;
+  background: #f8f8f8;
+  box-shadow:
+    8px 12px 20px rgba(0, 0, 0, .12),
+    -4px -4px 12px rgba(255, 255, 255, .8);
 }
 
 .search-form input {
   flex: 1;
   min-width: 0;
-  height: 48px;
+  height: 38px;
   padding: 0 15px;
-  border: 1px solid #c7d5df;
+  border: 0;
+  outline: none;
   border-radius: 10px;
-  background: var(--input-bg);
+  background: transparent;
   color: #26364c;
-  box-shadow: 4px 6px 12px rgba(0, 0, 0, .1);
+  box-shadow: none;
+}
+
+#desk .search-form input {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
 }
 
 .search-form button {
-  min-width: 85px;
-  margin: 0;
-  border: 1px solid #c7d5df;
-  border-radius: 10px;
-  background: #eaf4fc;
-  color: var(--teal);
+  min-width: 70px;
+  min-height: 38px;
+  background: #e5a000 !important;
+  color: #000000 !important;
+  border: 0 !important;
+  border-radius: 12px;
   font-weight: 700;
-  cursor: pointer;
 }
 
 /* =========================================
@@ -632,6 +648,8 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
 
   .workspace > h1 {
     font-size: 25px;
+    margin: 20px 0 0;
+    color: rgba(0, 0, 0, 0.95);
   }
 
   .question-card {
@@ -682,8 +700,8 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
 
 /* 최근 질문이 없을 때 글씨 */
 #desk #list {
-  color: #89919b;
-  font-size: 13px;
+  color: #2f3236;
+  font-size: 16px;
   font-weight: 300;
 }
 
@@ -691,4 +709,30 @@ body:has(#desk:not([hidden])) > .auth-card > .logo-area {
   font-size: 17px;
   font-weight: 400;
   color: #26364c;
+}
+
+.history-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0px;
+  margin: 0 0 20px;
+  color: #526078;
+  font-size: 21px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.history-title img {
+  width: 180px;
+  height: auto;
+  margin-right: -43px;
+}
+
+/* 검색 안내 문구 */
+#desk #search input[name="q"]::placeholder {
+  font-size: 17px;
+  font-weight: 300;
+  color: #777777;
+  opacity: 1;
 }
