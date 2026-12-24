@@ -212,8 +212,8 @@
                 <label for="search-scope">검색 범위</label>
                 <select id="search-scope" name="scope">
                   <option value="all">전체</option>
-                  <option value="question">질문</option>
-                  <option value="answer">답변</option>
+                  <option value="title">제목</option>
+                  <option value="content">내용</option>
                 </select>
               </div>
 
@@ -623,16 +623,28 @@ async function renderSearchResults(container, chats, keyword) {
 }
 
 async function search(event) {
-  const keyword = event.target.elements.q.value.trim()
+  const form = event.target
+  const params = new URLSearchParams(new FormData(form))
+  const keyword = form.elements.q.value.trim()
+  const startDate = form.elements.start_date.value
+  const endDate = form.elements.end_date.value
   const results = el('search-results')
   const status = el('search-status')
+
+  for (const name of ['start_date', 'end_date']) {
+    if (!params.get(name)) params.delete(name)
+  }
+
   results.replaceChildren()
   status.textContent = ''
-  if (!keyword) return
+
+  if (!keyword && !startDate && !endDate) return
 
   try {
-    const chats = await api('chats?' + new URLSearchParams({q: keyword}))
-    status.textContent = chats.length ? `검색 결과 ${chats.length}건` : '일치하는 대화가 없습니다.'
+    const chats = await api('chats?' + params.toString())
+    status.textContent = chats.length
+      ? `검색 결과 ${chats.length}건`
+      : '일치하는 대화가 없습니다.'
     await renderSearchResults(results, chats, keyword)
   } catch (error) {
     status.textContent = error.message

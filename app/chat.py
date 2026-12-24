@@ -3,6 +3,10 @@ import logging
 from contextlib import aclosing
 from uuid import UUID
 
+from datetime import date, datetime, time, timedelta
+from typing import Literal
+from zoneinfo import ZoneInfo
+
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -134,6 +138,165 @@ async def ask_stream(data: Question, chat: Conversation = Depends(active_chat, s
 def escape_like(value: str) -> str:
     """ILIKE 패턴에서 %, _, \\ 를 일반 문자로 취급하도록 이스케이프"""
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+SEOUL = ZoneInfo("Asia/Seoul")
+
+
+def date_clause(alias: str, start_date: date | None, end_date: date | None):
+    clauses = []
+    params = []
+
+    if start_date is not None:
+        start = datetime.combine(start_date, time.min, tzinfo=SEOUL)
+        clauses.append(
+            f"({alias}.created_at >= %s OR "
+            f"({alias}.created_at IS NULL AND c.created_at >= %s))"
+        )
+        params.extend((start, start))
+
+    if end_date is not None:
+        next_day = end_date + timedelta(days=1)
+        end = datetime.combine(next_day, time.min, tzinfo=SEOUL)
+        clauses.append(
+            f"({alias}.created_at < %s OR "
+            f"({alias}.created_at IS NULL AND c.created_at < %s))"
+        )
+        params.extend((end, end))
+
+    if not clauses:
+        return "", []
+
+    return " AND " + " AND ".join(clauses), params
+
+
+@router.get("")
+def summaries(
+    q: str = Query("", max_length=100, pattern=r"^[^\x00]*$"),
+    scope: Literal["all", "title", "content"] = "all",
+    mode: Literal["and", "or"] = "and",
+    start_date: date | None = None,
+    end_date: date | None = None,
+    user: str = Depends(current_user),
+):
+    if start_date is not None and end_date is not None and start_date > end_date:
+        raise HTTPException(422, "시작일은 종료일보다 늦을 수 없습니다.")
+
+    terms = q.split()
+    conditions = ["c.owner = %s"]
+    params = [user]
+
+    if terms:
+        term_conditions = []
+
+        for term in terms:
+            pattern = f"%{escape_like(term)}%"
+            branches = []
+
+            if scope in ("title", "all"):
+                title_dates, title_date_params = date_clause(
+                    "t", start_date, end_date
+                )
+                branches.append(f"""
+                    EXISTS (
+                        SELECT 1
+                        FROM turns t
+                        WHERE t.chat_id = c.id
+                          AND t.id = (
+                              SELECT first_turn.id
+                              FROM turns first_turn
+                              WHERE first_turn.chat_id = c.id
+                              ORDER BY first_turn.id
+                              LIMIT 1
+                          )
+                          AND LEFT(t.question, 48) ILIKE %s ESCAPE '\\'
+                          {title_dates}
+                    )
+                """)
+                params.append(pattern)
+                params.extend(title_date_params)
+
+            if scope in ("content", "all"):
+                content_dates, content_date_params = date_clause(
+                    "t", start_date, end_date
+                )
+                branches.append(f"""
+                    EXISTS (
+                        SELECT 1
+                        FROM turns t
+                        WHERE t.chat_id = c.id
+                          AND (
+                              t.answer ILIKE %s ESCAPE '\\'
+                              OR (
+                                  t.id <> (
+                                      SELECT first_turn.id
+                                      FROM turns first_turn
+                                      WHERE first_turn.chat_id = c.id
+                                      ORDER BY first_turn.id
+                                      LIMIT 1
+                                  )
+                                  AND t.question ILIKE %s ESCAPE '\\'
+                              )
+                          )
+                          {content_dates}
+                    )
+                """)
+                params.extend((pattern, pattern))
+                params.extend(content_date_params)
+
+            term_conditions.append("(" + " OR ".join(branches) + ")")
+
+        joiner = " AND " if mode == "and" else " OR "
+        conditions.append("(" + joiner.join(term_conditions) + ")")
+
+    elif start_date is not None or end_date is not None:
+        if scope == "title":
+            date_match = """
+                EXISTS (
+                    SELECT 1
+                    FROM turns t
+                    WHERE t.chat_id = c.id
+                      AND t.id = (
+                          SELECT first_turn.id
+                          FROM turns first_turn
+                          WHERE first_turn.chat_id = c.id
+                          ORDER BY first_turn.id
+                          LIMIT 1
+                      )
+            """
+        else:
+            date_match = """
+                EXISTS (
+                    SELECT 1
+                    FROM turns t
+                    WHERE t.chat_id = c.id
+            """
+
+        date_sql, date_params = date_clause("t", start_date, end_date)
+        conditions.append(date_match + date_sql + ")")
+        params.extend(date_params)
+
+    with connect() as db:
+        rows = db.execute(f"""
+            SELECT c.id,
+                   (
+                       SELECT t.question
+                       FROM turns t
+                       WHERE t.chat_id = c.id
+                       ORDER BY t.id
+                       LIMIT 1
+                   ) AS first_question
+            FROM chats c
+            WHERE {" AND ".join(conditions)}
+            ORDER BY c.created_at DESC, c.id
+        """, params).fetchall()
+
+    return [
+        {
+            "id": chat_id,
+            "title": first_question[:48] if first_question else "새 대화",
+        }
+        for chat_id, first_question in rows
+    ]
 
 @router.get("")
 def summaries(q: str = Query("", max_length=100, pattern=r"^[^\x00]*$"),

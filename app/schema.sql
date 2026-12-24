@@ -18,6 +18,13 @@ CREATE TABLE IF NOT EXISTS turns (
     answer text NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_turns_title_trgm
+    ON turns USING gin ((left(question, 48)) public.gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_turns_chat_id_created_at
+    ON turns (chat_id, created_at);
+
+
 -- Existing turns have no recorded creation time.
 ALTER TABLE turns ADD COLUMN IF NOT EXISTS created_at timestamptz;
 ALTER TABLE turns ALTER COLUMN created_at SET DEFAULT clock_timestamp();
