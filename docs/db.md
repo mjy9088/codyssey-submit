@@ -5,6 +5,8 @@ Chat Recall은 PostgreSQL에 계정, 대화방, 문답을 저장한다. 아래 �
 ---
 
 ## 1. 데이터베이스 ERD
+> 관련 코드: [`app/schema.sql`](../app/schema.sql#L3-L18)
+
 
 ```mermaid
 erDiagram
@@ -38,6 +40,7 @@ erDiagram
 ---
 
 ## 2. 확장 및 인덱스 설계 이유 (`app/schema.sql`)
+> 관련 코드: [`app/schema.sql`](../app/schema.sql#L1-L45)
 
 ### 2.1 `pg_trgm` 확장 활성화
 - `public` 스키마에 `pg_trgm` 확장을 활성화하여 `ILIKE '%검색어%'`와 같은 부분 문자열 검색을 인덱스로 가속할 수 있도록 구성했습니다.
@@ -55,6 +58,7 @@ erDiagram
 ---
 
 ## 3. 검색 로직 개선 (`app/chat.py`)
+> 관련 코드: [`app/chat.py`](../app/chat.py#L138-L150), [`app/chat.py`](../app/chat.py#L301-L337)
 
 - 기존 Python 메모리 필터링 방식을 제거하고, **SQL `EXISTS` + `ILIKE`** 기반 조회로 전환해 DB 인덱스 활용 및 소유자 격리를 보장했습니다.
 - `escape_like()` 헬퍼 함수를 추가하여 검색어에 포함된 `%`, `_`, `\` 문자가 SQL 와일드카드로 오작동하지 않고 일반 문자로 매칭되도록 처리했습니다.
@@ -62,6 +66,7 @@ erDiagram
 ---
 
 ## 4. DB 점검
+> 관련 파일: [`scripts/check_logs.sql`](../scripts/check_logs.sql), [`compose.yaml`](../compose.yaml)
 
 `scripts/check_logs.sql`은 다음 항목을 조회한다.
 
@@ -91,6 +96,7 @@ Get-Content -Raw -Encoding UTF8 scripts/check_logs.sql | docker compose exec -T 
 ---
 
 ## 5. 테스트 실행 (`tests/test_api.py`)
+> 관련 파일: [`tests/test_api.py`](../tests/test_api.py#L271-L341), [`scripts/local.py`](../scripts/local.py#L62-L65)
 
 검색 기능(질문/답변 본문 매칭, 대소문자 무시, 빈 검색어 처리), 특수문자(`%`, `_`) 이스케이프, 소유자 격리 여부는 아래 명령어로 검증합니다.
 
