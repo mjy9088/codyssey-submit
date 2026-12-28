@@ -381,6 +381,59 @@ function scrollToLatest() {
   log.scrollTop = log.scrollHeight
 }
 
+// 답변의 코드 블록, `코드`, **굵게** 표시를 화면 요소로 변환
+// innerHTML을 쓰지 않으므로 답변에 HTML이 있어도 글자로만 표시된다
+function renderAnswer(container, text) {
+  const pattern = /```[^\n]*\n([\s\S]*?)\n?```|`([^`\n]+)`|\*\*(?=\S)(.+?)(?<=\S)\*\*/g
+  let position = 0
+  container.replaceChildren()
+
+  for (const match of text.matchAll(pattern)) {
+    const [whole, block, code, bold] = match
+    container.append(text.slice(position, match.index))
+
+    if (bold !== undefined) {
+      const strong = document.createElement('strong')
+      renderAnswer(strong, bold)
+      container.append(strong)
+    } else {
+      const element = document.createElement('code')
+      element.textContent = block ?? code
+
+      if (block !== undefined) {
+        const pre = document.createElement('pre')
+        pre.append(element)
+        container.append(pre)
+      } else {
+        container.append(element)
+      }
+    }
+
+    position = match.index + whole.length
+  }
+
+  container.append(text.slice(position))
+}
+
+// 질문과 답변 한 묶음을 대화 영역에 추가
+function appendTurn(questionText, answerText = '') {
+  const turn = document.createElement('div')
+  turn.className = 'chat-turn'
+
+  const question = document.createElement('div')
+  question.className = 'user-question'
+  question.textContent = questionText
+
+  const answer = document.createElement('div')
+  answer.className = 'assistant-answer'
+  if (answerText) renderAnswer(answer, answerText)
+
+  turn.append(question, answer)
+  el('log').append(turn)
+
+  return {turn, answer}
+}
+
 // 채팅 응답 스트림
 async function showStream(path, text) {
   const response = await request(path, {text})
@@ -395,18 +448,8 @@ async function showStream(path, text) {
 
   const log = el('log')
 
-  const turn = document.createElement('div')
-  turn.className = 'chat-turn'
-
-  const question = document.createElement('div')
-  question.className = 'user-question'
-  question.textContent = text
-
-  const answer = document.createElement('div')
-  answer.className = 'assistant-answer'
-
-  turn.append(question, answer)
-  log.append(turn)
+  const {turn, answer} = appendTurn(text)
+  let answerText = ''
   scrollToLatest()
 
   let buffer = ''
@@ -432,7 +475,8 @@ async function showStream(path, text) {
 
           // 맨 아래를 보고 있을 때만 새 답변을 따라 스크롤
           const following = log.scrollHeight - log.scrollTop - log.clientHeight < 40
-          answer.textContent += event.text
+          answerText += event.text
+          renderAnswer(answer, answerText)
           if (following) scrollToLatest()
         }
 
@@ -493,24 +537,8 @@ async function openChat(id) {
 
   el('question-status').textContent = ''
 
-  const log = el('log')
-  log.replaceChildren()
-
-  chat.turns.forEach(t => {
-    const turn = document.createElement('div')
-    turn.className = 'chat-turn'
-
-    const question = document.createElement('div')
-    question.className = 'user-question'
-    question.textContent = t.question
-
-    const answer = document.createElement('div')
-    answer.className = 'assistant-answer'
-    answer.textContent = t.answer
-
-    turn.append(question, answer)
-    log.append(turn)
-  })
+  el('log').replaceChildren()
+  chat.turns.forEach(t => appendTurn(t.question, t.answer))
 
   el('workspace').scrollIntoView({block: 'end'})
   scrollToLatest()
